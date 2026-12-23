@@ -9,7 +9,12 @@ public class Scheduler extends BroadcastReceiver {
   static SharedPreferences names(Context c) {
     SharedPreferences names =
         c.createDeviceProtectedStorageContext().getSharedPreferences("presets", 0);
-    if (names.getAll().isEmpty()) names.edit().putString("0", "Morning").commit();
+    SharedPreferences meta =
+        c.createDeviceProtectedStorageContext().getSharedPreferences("preset_meta", 0);
+    if (!meta.contains("initialized")) {
+      if (names.getAll().isEmpty()) names.edit().putString("0", "Morning").commit();
+      meta.edit().putBoolean("initialized", true).commit();
+    }
     return names;
   }
 

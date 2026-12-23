@@ -30,9 +30,11 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlinx.coroutines.delay
 
+private const val CREATE = -1
+
 private enum class Sheet {
     Presets,
-    New,
+    Clone,
     Rename,
     Delete,
     Wake,
@@ -66,7 +68,9 @@ class Main : ComponentActivity() {
 
     private fun select(id: Int) {
         val names = Scheduler.names(this).all
-        targetPage = if (names.containsKey(id.toString())) id else names.keys.minOf { it.toInt() }
+        targetPage =
+            if (id == CREATE || names.containsKey(id.toString())) id
+            else names.keys.minOfOrNull { it.toInt() } ?: CREATE
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -151,7 +155,7 @@ class Main : ComponentActivity() {
     @Composable
     private fun PresetPager() {
         val request = targetPage
-        val ids = Scheduler.names(this).all.keys.map(String::toInt).sorted()
+        val ids = Scheduler.names(this).all.keys.map(String::toInt).sorted() + CREATE
         val pager =
             rememberPagerState(initialPage = ids.indexOf(request).coerceAtLeast(0)) { ids.size }
         var now by remember { mutableStateOf(ZonedDateTime.now()) }
@@ -170,20 +174,123 @@ class Main : ComponentActivity() {
             } else {
                 snapshotFlow { pager.settledPage }
                     .collect { page ->
-                        ids.getOrNull(page)?.let {
-                            getPreferences(0).edit().putInt("current", it).apply()
-                        }
+                        ids.getOrNull(page)
+                            ?.takeIf { it != CREATE }
+                            ?.let { getPreferences(0).edit().putInt("current", it).apply() }
                     }
             }
         }
         HorizontalPager(state = pager, modifier = Modifier.fillMaxSize(), key = { ids[it] }) { page
             ->
-            Home(ids[page], page, ids.size, now)
+            if (ids[page] == CREATE) CreatePage(ids.size - 1)
+            else Home(ids[page], page, ids.size - 1, now)
         }
+    }
+
+    private fun createPreset(name: String, plan: Plan) {
+        val names = Scheduler.names(this)
+        val id =
+            maxOf(
+                getPreferences(0).getInt("nextPresetId", 1),
+                (names.all.keys.maxOfOrNull { it.toInt() } ?: 0) + 1,
+            )
+        Scheduler.save(this, id, plan)
+        getPreferences(0).edit().putInt("nextPresetId", id + 1).apply()
+        names.edit().putString(id.toString(), name).commit()
+        select(id)
+    }
+
+    @Composable
+    private fun CreatePage(count: Int) {
+        var value by rememberSaveable { mutableStateOf("") }
+        var end by rememberSaveable { mutableIntStateOf(Plan().end) }
+        var picking by rememberSaveable { mutableStateOf(false) }
+        val name = value.trim()
+        val used = Scheduler.names(this).all.values.any { it.toString().equals(name, true) }
+        val is24 = DateFormat.is24HourFormat(this)
+        val time =
+            LocalTime.of(end / 60, end % 60)
+                .format(DateTimeFormatter.ofPattern(if (is24) "HH:mm" else "h:mm a", Locale.US))
+        Scaffold(
+            topBar = {
+                CenterAlignedTopAppBar(
+                    title = { Text("New preset") },
+                    navigationIcon = {
+                        if (count > 0)
+                            IconButton(
+                                onClick = {
+                                    select(Scheduler.names(this@Main).all.keys.maxOf { it.toInt() })
+                                }
+                            ) {
+                                Icon(Icons.Rounded.ChevronLeft, "Previous preset")
+                            }
+                    },
+                )
+            }
+        ) { padding ->
+            Column(
+                Modifier.padding(padding)
+                    .fillMaxSize()
+                    .imePadding()
+                    .verticalScroll(rememberScrollState())
+                    .padding(24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(20.dp),
+            ) {
+                Surface(
+                    shape = MaterialTheme.shapes.extraLarge,
+                    color = colors.primaryContainer,
+                    onClick = { picking = true },
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(
+                        Modifier.padding(24.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Text("Wake by", style = type.titleMedium)
+                        Text(time, style = type.displayLarge, fontWeight = FontWeight.Medium)
+                    }
+                }
+                OutlinedTextField(
+                    value,
+                    { if (it.length <= 24) value = it },
+                    label = { Text("Preset name") },
+                    placeholder = { Text("Weekend") },
+                    isError = used,
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                    supportingText = {
+                        Text(
+                            if (used) "Name already in use"
+                            else "New presets start with alarms off."
+                        )
+                    },
+                )
+                Button(
+                    enabled = name.isNotEmpty() && !used,
+                    onClick = {
+                        createPreset(name, Plan().also { it.end = end })
+                        value = ""
+                        end = Plan().end
+                    },
+                    modifier = Modifier.fillMaxWidth().height(56.dp),
+                ) {
+                    Icon(Icons.Rounded.Add, null)
+                    Spacer(Modifier.width(8.dp))
+                    Text("Create preset")
+                }
+            }
+        }
+        if (picking)
+            ClockDialog(end, is24, true, { picking = false }) {
+                end = it
+                picking = false
+            }
     }
 
     @Composable
     private fun Home(id: Int, page: Int, pageCount: Int, now: ZonedDateTime) {
+        var menu by remember { mutableStateOf(false) }
         var sheet by rememberSaveable { mutableStateOf(Sheet.None) }
         var draft by rememberSaveable { mutableStateOf<Plan?>(null) }
         val names = Scheduler.names(this)
@@ -256,7 +363,10 @@ class Main : ComponentActivity() {
                                 maxLines = 1,
                                 overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                             )
-                            if (pageCount > 1) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
                                 if (pageCount > 9)
                                     Text(
                                         "${page+1} / $pageCount",
@@ -283,17 +393,62 @@ class Main : ComponentActivity() {
                                             ) {}
                                         }
                                     }
+                                Icon(
+                                    Icons.Rounded.Add,
+                                    "Swipe left after the last preset to create one",
+                                    Modifier.padding(top = 5.dp).size(13.dp),
+                                    tint = colors.primary,
+                                )
                             }
                         }
                     },
                     navigationIcon = {
-                        IconButton(onClick = { sheet = Sheet.New }) {
-                            Icon(Icons.Rounded.Add, "New preset")
+                        IconButton(onClick = { sheet = Sheet.Settings }) {
+                            Icon(Icons.Rounded.Tune, "Preset and dismissal settings")
                         }
                     },
                     actions = {
-                        IconButton(onClick = { sheet = Sheet.Settings }) {
-                            Icon(Icons.Rounded.Tune, "Preset and dismissal settings")
+                        Box {
+                            IconButton(onClick = { menu = true }) {
+                                Icon(Icons.Rounded.MoreVert, "Preset actions")
+                            }
+                            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                                DropdownMenuItem(
+                                    text = { Text("New preset") },
+                                    leadingIcon = { Icon(Icons.Rounded.Add, null) },
+                                    onClick = {
+                                        menu = false
+                                        select(CREATE)
+                                    },
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("Clone") },
+                                    leadingIcon = { Icon(Icons.Rounded.ContentCopy, null) },
+                                    onClick = {
+                                        menu = false
+                                        sheet = Sheet.Clone
+                                    },
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("Rename") },
+                                    leadingIcon = { Icon(Icons.Rounded.Edit, null) },
+                                    onClick = {
+                                        menu = false
+                                        sheet = Sheet.Rename
+                                    },
+                                )
+                                HorizontalDivider()
+                                DropdownMenuItem(
+                                    text = { Text("Delete", color = colors.error) },
+                                    leadingIcon = {
+                                        Icon(Icons.Rounded.Delete, null, tint = colors.error)
+                                    },
+                                    onClick = {
+                                        menu = false
+                                        sheet = Sheet.Delete
+                                    },
+                                )
+                            }
                         }
                     },
                 )
@@ -540,9 +695,9 @@ class Main : ComponentActivity() {
                     }
                 }
             }
-            Sheet.New,
+            Sheet.Clone,
             Sheet.Rename -> {
-                val create = sheet == Sheet.New
+                val create = sheet == Sheet.Clone
                 var value by
                     rememberSaveable(sheet) { mutableStateOf(if (create) "" else presetName) }
                 val name = value.trim()
@@ -552,7 +707,7 @@ class Main : ComponentActivity() {
                     }
                 AlertDialog(
                     onDismissRequest = close,
-                    title = { Text(if (create) "New preset" else "Rename preset") },
+                    title = { Text(if (create) "Clone preset" else "Rename preset") },
                     text = {
                         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             if (create)
@@ -574,26 +729,12 @@ class Main : ComponentActivity() {
                         TextButton(
                             enabled = name.isNotEmpty() && !used,
                             onClick = {
-                                val target =
-                                    if (create)
-                                        maxOf(
-                                            getPreferences(0).getInt("nextPresetId", 1),
-                                            names.all.keys.maxOf { it.toInt() } + 1,
-                                        )
-                                    else id
-                                if (create) {
-                                    Scheduler.save(this, target, p)
-                                    getPreferences(0)
-                                        .edit()
-                                        .putInt("nextPresetId", target + 1)
-                                        .apply()
-                                }
-                                names.edit().putString(target.toString(), name).commit()
+                                if (create) createPreset(name, p)
+                                else names.edit().putString(id.toString(), name).commit()
                                 close()
-                                select(target)
                             },
                         ) {
-                            Text(if (create) "Create" else "Save")
+                            Text(if (create) "Clone" else "Save")
                         }
                     },
                     dismissButton = { TextButton(onClick = close) { Text("Cancel") } },
@@ -616,7 +757,8 @@ class Main : ComponentActivity() {
                                 select(
                                     names.all.keys
                                         .map(String::toInt)
-                                        .sorted()[page.coerceAtMost(pageCount - 2)]
+                                        .sorted()
+                                        .getOrNull(minOf(page, pageCount - 2)) ?: CREATE
                                 )
                             }
                         ) {
@@ -681,20 +823,14 @@ class Main : ComponentActivity() {
                                         }
                                 }
                                 FilledTonalButton(
-                                    onClick = { sheet = Sheet.New },
+                                    onClick = {
+                                        close()
+                                        select(CREATE)
+                                    },
                                     modifier = Modifier.fillMaxWidth(),
                                 ) {
                                     Icon(Icons.Rounded.Add, null)
                                     Text("New preset")
-                                }
-                                Row {
-                                    TextButton(onClick = { sheet = Sheet.Rename }) {
-                                        Text("Rename")
-                                    }
-                                    if (names.all.size > 1)
-                                        TextButton(onClick = { sheet = Sheet.Delete }) {
-                                            Text("Delete", color = colors.error)
-                                        }
                                 }
                             }
                             Sheet.Rhythm -> {

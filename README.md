@@ -20,7 +20,7 @@ The interface uses [Jetpack Compose Material 3](https://developer.android.com/de
 
 ## Manage presets
 
-Tap **+** to copy the current settings to a new, initially disabled preset. Swipe left or right to switch presets. Dots below the name show your position. Open the sliders icon and choose **Manage presets** to rename, delete or toggle individual presets. Each can repeat on different days. To set up two schedules, choose weekdays for Morning, create Weekend, select Saturday and Sunday, and turn on each switch. If two rings overlap, the latest challenge takes over.
+Swipe left or right between presets. Swipe past the last preset to create one with a name and wake time. Use the three-dot menu for **New preset**, **Clone**, **Rename** or **Delete**. A clone copies the settings on screen. New presets and clones start off. Open the sliders icon and choose **Manage presets** to toggle multiple schedules. Each can repeat on different days. To set up two schedules, choose weekdays for Morning, create Weekend, select Saturday and Sunday, and turn on each switch. If two rings overlap, the latest challenge takes over.
 
 ## While ringing
 
