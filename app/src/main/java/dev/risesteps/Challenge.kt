@@ -65,6 +65,7 @@ class Challenge : ComponentActivity() {
                 key(generation) {
                     val demo = Ring.active < 0 && intent.getBooleanExtra("practice", false)
                     val plan = remember { Scheduler.read(this, Ring.preset) }
+                    val test = !demo && Ring.preset == Scheduler.TEST
                     val step = remember { Ring.active }
                     val level = if (demo) intent.getIntExtra("level", 1) else plan.difficulty(step)
                     val game = if (demo) intent.getIntExtra("game", 1) else plan.game(step)
@@ -117,11 +118,19 @@ class Challenge : ComponentActivity() {
                         ) {
                             Text(
                                 if (demo) "Silent practice  ·  Level $level"
+                                else if (test) "Test alarm  ·  Stops after 30 seconds"
                                 else if (Ring.verification) "Missed wake-up check"
                                 else "Alarm ${step+1}  ·  Level $level",
                                 style = type.titleMedium,
                                 color = colors.primary,
                             )
+                            if (test)
+                                Button(
+                                    onClick = { finishRing() },
+                                    modifier = Modifier.fillMaxWidth().height(56.dp),
+                                ) {
+                                    Text("Stop test")
+                                }
                             Text(
                                 when (game) {
                                     1 -> "Solve to dismiss"
@@ -191,7 +200,9 @@ class Challenge : ComponentActivity() {
                                 }
                             else if (game == 2) Pattern(total, done, { done = 0 }, { advance() })
                             else Pairs(total, done) { advance() }
-                            if (demo) TextButton(onClick = { close() }) { Text("End practice") }
+                            if (test) Spacer(Modifier.height(2.dp))
+                            else if (demo)
+                                TextButton(onClick = { close() }) { Text("End practice") }
                             else {
                                 if (Ring.verification)
                                     FilledTonalButton(onClick = { finishRing() }) {

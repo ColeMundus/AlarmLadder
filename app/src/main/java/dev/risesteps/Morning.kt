@@ -300,7 +300,7 @@ internal fun Morning(
 }
 
 @Composable
-internal fun SoundSettings(tone: String, title: String, save: (String) -> Unit) {
+internal fun SoundSettings(tone: String, title: String, test: () -> Unit, save: (String) -> Unit) {
     val context = LocalContext.current
     val audio = context.getSystemService(AudioManager::class.java)
     val volume = audio.getStreamVolume(AudioManager.STREAM_ALARM)
@@ -391,6 +391,15 @@ internal fun SoundSettings(tone: String, title: String, save: (String) -> Unit) 
     ) {
         Icon(if (player == null) Icons.Rounded.PlayArrow else Icons.Rounded.Stop, null)
         Text(if (player == null) "Preview for 4 seconds" else "Stop preview")
+    }
+    OutlinedButton(
+        onClick = {
+            stop()
+            test()
+        },
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Text("Test alarm in 1 minute")
     }
     if (tone.isNotEmpty())
         TextButton(

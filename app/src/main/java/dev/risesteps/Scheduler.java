@@ -6,6 +6,21 @@ import android.os.Build;
 import java.time.*;
 
 public class Scheduler extends BroadcastReceiver {
+  // Separate request code and private preferences keep the test out of the preset list.
+  static final int TEST = -2;
+
+  static boolean startTest(Context c, int source, Plan plan) {
+    if (!exact(c) || Ring.active >= 0) return false;
+    Plan copy = plan.duplicate();
+    copy.days = 0;
+    copy.pin = false;
+    copy.verifyMinutes = 0;
+    save(c, TEST, copy);
+    prefs(c, TEST).edit().putInt("source", source).commit();
+    schedule(c, TEST, copy, ZonedDateTime.now().plusMinutes(copy.span + 1), 0);
+    return true;
+  }
+
   static SharedPreferences names(Context c) {
     SharedPreferences names =
         c.createDeviceProtectedStorageContext().getSharedPreferences("presets", 0);
@@ -89,7 +104,8 @@ public class Scheduler extends BroadcastReceiver {
         PendingIntent.getActivity(
             c,
             id,
-            new Intent(c, Main.class).putExtra("preset", id),
+            new Intent(c, Main.class)
+                .putExtra("preset", id == TEST ? prefs(c, id).getInt("source", 0) : id),
             PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
     c.getSystemService(AlarmManager.class)
         .setAlarmClock(new AlarmManager.AlarmClockInfo(at, show), trigger(c, id, at));
@@ -105,7 +121,10 @@ public class Scheduler extends BroadcastReceiver {
   @Override
   public void onReceive(Context c, Intent intent) {
     if ("ring".equals(intent.getAction())) restore(c, intent, intent.getIntExtra("preset", 0));
-    else for (String key : names(c).getAll().keySet()) restore(c, intent, Integer.parseInt(key));
+    else {
+      if (prefs(c, TEST).getLong("next", 0) != 0) cancel(c, TEST);
+      for (String key : names(c).getAll().keySet()) restore(c, intent, Integer.parseInt(key));
+    }
   }
 
   private void restore(Context c, Intent intent, int id) {
@@ -118,8 +137,13 @@ public class Scheduler extends BroadcastReceiver {
     ZonedDateTime last = date(s.getLong("last", 0)), now = ZonedDateTime.now();
     if ("ring".equals(intent.getAction())) {
       if (intent.getLongExtra("at", 0) != next) return;
+      if (id == TEST) {
+        cancel(c, TEST);
+        if (Ring.active >= 0 || System.currentTimeMillis() - next > 30000) return;
+      }
       c.startForegroundService(
           new Intent(c, Ring.class).putExtra("preset", id).putExtra("step", i));
+      if (id == TEST) return;
       i++;
     } else if (!ZoneId.systemDefault().getId().equals(s.getString("zone", ""))) {
       last = p.next(now, true);

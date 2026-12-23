@@ -24,6 +24,12 @@ Tap **Alarm sound** to pick a tone for this preset or preview it for up to four 
 
 **Android confirmed** means the device’s next alarm clock matches the scheduled time and identifies RiseSteps. Android only reports the first alarm through this check. It cannot confirm audibility. Tap a timeline icon to practice its challenge silently. Swipe the timeline to reveal more rings. Faded edges indicate which way to scroll. Swipe outside the timeline to change presets.
 
+## Try a real alarm
+
+Tap **Test alarm in 1 minute** below the preset settings or inside **Alarm sound**. Check the tone and volume, tap **Start test**, then lock the phone. You can cancel during the countdown. The test uses the Android alarm clock scheduler, vibration, alarm audio and the first challenge. If the phone is unlocked, tap the alarm notification. Choose **Stop test** or solve the challenge to silence it. The test stops automatically after 30 seconds.
+
+The test uses a separate one-time alarm. It never advances the regular schedule, pins the screen or starts a wake-up check. A running regular alarm takes priority. Android may list the test as the next alarm during the countdown.
+
 ## Manage presets
 
 Swipe left or right between presets. Swipe past the last preset to create one with a name and wake time. Use the three-dot menu for **New preset**, **Clone**, **Rename** or **Delete**. A clone copies the settings on screen. New presets and clones start off. Open the sliders icon and choose **Manage presets** to toggle multiple schedules. Each can repeat on different days. To set up two schedules, choose weekdays for Morning, create Weekend, select Saturday and Sunday, and turn on each switch. If two rings overlap, the latest challenge takes over.

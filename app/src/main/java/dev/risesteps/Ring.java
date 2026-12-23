@@ -29,6 +29,8 @@ public class Ring extends Service {
 
   @Override
   public int onStartCommand(Intent intent, int flags, int id) {
+    boolean test = intent.getIntExtra("preset", 0) == Scheduler.TEST;
+    if (test && active >= 0 && preset != Scheduler.TEST) return START_NOT_STICKY;
     verification = intent.getBooleanExtra("verification", false);
     preset = intent.getIntExtra("preset", 0);
     active = intent.getIntExtra("step", 0);
@@ -45,8 +47,11 @@ public class Ring extends Service {
         new Notification.Builder(this, "wake")
             .setSmallIcon(R.drawable.sun)
             .setContentTitle(
-                verification ? "Wake-up check missed" : "RiseSteps  ·  Alarm " + (active + 1))
-            .setContentText("Tap to solve your wake-up challenge")
+                test
+                    ? "RiseSteps · Test alarm"
+                    : verification ? "Wake-up check missed" : "RiseSteps  ·  Alarm " + (active + 1))
+            .setContentText(
+                test ? "Tap to stop the test alarm" : "Tap to solve your wake-up challenge")
             .setOngoing(true)
             .setCategory(Notification.CATEGORY_ALARM)
             .setVisibility(Notification.VISIBILITY_PUBLIC)
@@ -60,8 +65,8 @@ public class Ring extends Service {
         VibrationEffect.createWaveform(new long[] {0, 500, 450, 350, 1800}, 0), Tone.ALARM);
     player = Tone.play(this, Scheduler.read(this, preset).tone, true);
     handler.removeCallbacksAndMessages(null);
-    handler.postDelayed(() -> stopSelf(id), 15 * 60_000L);
-    return START_REDELIVER_INTENT;
+    handler.postDelayed(() -> stopSelf(id), test ? 30000L : 15 * 60_000L);
+    return test ? START_NOT_STICKY : START_REDELIVER_INTENT;
   }
 
   @Override

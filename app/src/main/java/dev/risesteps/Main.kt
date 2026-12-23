@@ -43,6 +43,7 @@ private enum class Sheet {
     Days,
     Tasks,
     Verify,
+    Test,
     Sound,
     Settings,
     None,
@@ -320,8 +321,18 @@ class Main : ComponentActivity() {
         val times = p.steps(last)
         val first = times.first()
         val toneTitle = remember(p.tone, refresh) { Tone.name(this, p.tone) }
+        val testPrefs = Scheduler.prefs(this, Scheduler.TEST)
+        var testAt by remember { mutableLongStateOf(testPrefs.getLong("next", 0)) }
+        DisposableEffect(testPrefs) {
+            val listener =
+                SharedPreferences.OnSharedPreferenceChangeListener { store, key ->
+                    if (key == "next") testAt = store.getLong("next", 0)
+                }
+            testPrefs.registerOnSharedPreferenceChangeListener(listener)
+            onDispose { testPrefs.unregisterOnSharedPreferenceChangeListener(listener) }
+        }
         val systemNext =
-            remember(refresh, now, next) {
+            remember(refresh, now, next, testAt) {
                 getSystemService(android.app.AlarmManager::class.java).nextAlarmClock
             }
         val confirmed =
@@ -502,9 +513,11 @@ class Main : ComponentActivity() {
                                 )
                                 Text(
                                     if (armed)
-                                        "${clock(Scheduler.date(next))}  ·  " +
+                                        "${Scheduler.date(next).day()}  ·  ${clock(Scheduler.date(next))}\n" +
                                             when {
                                                 confirmed -> "Android confirmed"
+                                                testAt != 0L && systemNext?.triggerTime == testAt ->
+                                                    "Test scheduled first"
                                                 systemNext != null &&
                                                     systemNext.triggerTime <= next ->
                                                     "Another alarm listed first"
@@ -537,6 +550,9 @@ class Main : ComponentActivity() {
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 WakeTime(last, is24) { sheet = Sheet.Wake }
+                if (testAt != 0L) {
+                    TestCountdown(testAt) { Scheduler.cancel(this@Main, Scheduler.TEST) }
+                }
                 if (due != 0L) {
                     FilledTonalButton(
                         onClick = { Verification.confirm(this@Main, id, due) },
@@ -597,11 +613,54 @@ class Main : ComponentActivity() {
                         sheet = Sheet.Verify
                     }
                 }
+                if (testAt == 0L)
+                    TextButton(
+                        onClick = { sheet = Sheet.Test },
+                        modifier = Modifier.padding(top = 6.dp),
+                    ) {
+                        Icon(Icons.Rounded.AlarmOn, null)
+                        Spacer(Modifier.width(8.dp))
+                        Text("Test alarm in 1 minute")
+                    }
                 Spacer(Modifier.height(28.dp))
             }
         }
         when (sheet) {
             Sheet.None -> Unit
+            Sheet.Test -> {
+                val audio = getSystemService(AudioManager::class.java)
+                val volume = audio.getStreamVolume(AudioManager.STREAM_ALARM)
+                val maximum = audio.getStreamMaxVolume(AudioManager.STREAM_ALARM)
+                AlertDialog(
+                    onDismissRequest = close,
+                    icon = { Icon(Icons.Rounded.AlarmOn, null) },
+                    title = { Text("Test alarm in 1 minute?") },
+                    text = {
+                        Text(
+                            "$presetName  ·  $toneTitle  ·  Volume $volume/$maximum\n\nLock your phone after starting. The alarm will vibrate and play for up to 30 seconds. Tap Stop test or solve the first challenge. Your regular alarms stay unchanged."
+                        )
+                    },
+                    confirmButton = {
+                        TextButton(
+                            onClick = {
+                                close()
+                                val missing = permission()
+                                if (missing != null) missing.second()
+                                else if (volume == 0)
+                                    startActivity(Intent(Settings.ACTION_SOUND_SETTINGS))
+                                else if (!Scheduler.startTest(this, id, p))
+                                    message("Wait for the current alarm to finish.")
+                            }
+                        ) {
+                            Text(
+                                required?.first
+                                    ?: if (volume == 0) "Raise alarm volume" else "Start test"
+                            )
+                        }
+                    },
+                    dismissButton = { TextButton(onClick = close) { Text("Cancel") } },
+                )
+            }
             Sheet.Wake,
             Sheet.Start -> {
                 val wake = sheet == Sheet.Wake
@@ -845,7 +904,11 @@ class Main : ComponentActivity() {
                                 Text("Days apply to the final wake time.", style = type.bodyMedium)
                             }
                             Sheet.Sound ->
-                                SoundSettings(p.tone, toneTitle) { value ->
+                                SoundSettings(
+                                    p.tone,
+                                    toneTitle,
+                                    { if (testAt == 0L) sheet = Sheet.Test else close() },
+                                ) { value ->
                                     if (draft != null) draft = p.duplicate().apply { tone = value }
                                     prefs.edit().putString("tone", value).commit()
                                     refresh++
@@ -1088,6 +1151,34 @@ private fun ClockDialog(
                     TextButton(onClick = { save(state.hour * 60 + state.minute) }) { Text("OK") }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun TestCountdown(at: Long, cancel: () -> Unit) {
+    var remaining by remember(at) { mutableLongStateOf(at - System.currentTimeMillis()) }
+    LaunchedEffect(at) {
+        while (remaining > 0) {
+            delay(250)
+            remaining = at - System.currentTimeMillis()
+        }
+    }
+    Surface(
+        color = colors.tertiaryContainer,
+        shape = MaterialTheme.shapes.large,
+        modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
+    ) {
+        Row(
+            Modifier.padding(start = 16.dp, end = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                if (remaining > 0) "Test alarm in ${(remaining+999)/1000}s" else "Test due now",
+                style = type.titleMedium,
+                modifier = Modifier.weight(1f),
+            )
+            TextButton(onClick = cancel) { Text("Cancel test", color = colors.onTertiaryContainer) }
         }
     }
 }
