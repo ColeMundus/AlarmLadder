@@ -21,7 +21,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.*
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.*
 import java.time.*
@@ -30,19 +30,21 @@ import java.util.Locale
 import kotlinx.coroutines.delay
 
 private enum class Sheet {
+    Presets,
+    New,
+    Rename,
+    Delete,
     Wake,
     Start,
     Rhythm,
     Days,
     Tasks,
     Settings,
-    Arm,
-    Off,
     None,
 }
 
 private val modes = listOf("Even", "Shrinking", "Custom")
-private val tasks = listOf("Mixed", "Math", "Tap order")
+private val tasks = listOf("Mixed", "Math", "Memory", "Pairs")
 
 private fun ZonedDateTime.day() = format(DateTimeFormatter.ofPattern("EEE, MMM d", Locale.US))
 
@@ -59,13 +61,31 @@ private fun Plan.repeatLabel() =
     }
 
 class Main : ComponentActivity() {
+    private var selection by mutableIntStateOf(0)
+
+    private fun select(id: Int) {
+        val names = Scheduler.names(this).all
+        selection = if (names.containsKey(id.toString())) id else names.keys.first().toInt()
+        getPreferences(0).edit().putInt("current", selection).apply()
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        if (intent.hasExtra("preset")) select(intent.getIntExtra("preset", 0))
+    }
+
     private var refresh by mutableIntStateOf(0)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         Ring.channel(this)
-        setContent { RiseTheme { Home() } }
+        select(
+            if (savedInstanceState == null && intent.hasExtra("preset"))
+                intent.getIntExtra("preset", 0)
+            else getPreferences(0).getInt("current", 0)
+        )
+        setContent { RiseTheme { key(selection) { Home() } } }
     }
 
     override fun onResume() {
@@ -79,12 +99,12 @@ class Main : ComponentActivity() {
     private fun clock(t: ZonedDateTime) =
         DateFormat.getTimeFormat(this).format(java.util.Date.from(t.toInstant()))
 
-    private fun practice(p: Plan) {
+    private fun practice(p: Plan, index: Int = p.count - 1) {
         startActivity(
             Intent(this, Challenge::class.java)
                 .putExtra("practice", true)
-                .putExtra("level", p.difficulty(p.count - 1))
-                .putExtra("math", p.math(p.count - 1))
+                .putExtra("level", p.difficulty(index))
+                .putExtra("game", p.game(index))
         )
     }
 
@@ -141,13 +161,16 @@ class Main : ComponentActivity() {
                 delay(1500)
             }
         }
-        val prefs = Scheduler.prefs(this)
+        val id = selection
+        val names = Scheduler.names(this)
+        val presetName = names.getString(id.toString(), "Morning")!!
+        val prefs = Scheduler.prefs(this, id)
         val next = prefs.getLong("next", 0)
         val armed = next != 0L
-        val p = draft ?: Scheduler.read(this)
+        val p = draft ?: Scheduler.read(this, id)
         fun edit(change: Plan.() -> Unit) {
             draft = p.duplicate().apply(change)
-            if (!armed) Scheduler.save(this, draft)
+            if (!armed) Scheduler.save(this, id, draft)
         }
         val last =
             if (armed && draft == null) Scheduler.date(prefs.getLong("last", 0))
@@ -156,18 +179,66 @@ class Main : ComponentActivity() {
         val first = times.first()
         val required = remember(refresh) { permission() }
         val gaps = p.gaps().joinToString("  ·  ")
-        val nextRing = if (armed) Scheduler.date(next) else first
+
         val is24 = DateFormat.is24HourFormat(this)
         val close = { sheet = Sheet.None }
+        fun countdown(at: Long): String {
+            val minutes = ((at - System.currentTimeMillis() + 59999) / 60000).coerceAtLeast(0)
+            val h = minutes / 60
+            val m = minutes % 60
+            return when {
+                h > 0 -> "${h}h ${m}m"
+                m > 0 -> "${m}m"
+                else -> "under a minute"
+            }
+        }
+        fun toggle(key: Int, on: Boolean) {
+            val name = names.getString(key.toString(), "")!!
+            if (on) {
+                val missing = permission()
+                if (missing != null) {
+                    missing.second()
+                    return
+                }
+                val plan = if (key == id) p else Scheduler.read(this, key)
+                val wake = plan.next(ZonedDateTime.now(), false)
+                val start = plan.steps(wake).first()
+                Scheduler.save(this, key, plan)
+                Scheduler.schedule(this, key, plan, wake, 0)
+                message(
+                    "$name · First alarm in ${countdown(start.toInstant().toEpochMilli())} at ${clock(start)}, ${start.day()}"
+                )
+            } else {
+                Scheduler.cancel(this, key)
+                message("$name turned off")
+            }
+            if (key == id) draft = null
+            refresh++
+        }
+        val earliest =
+            names.all.keys
+                .map { it.toInt() to Scheduler.prefs(this, it.toInt()).getLong("next", 0) }
+                .filter { it.second > 0 }
+                .minByOrNull { it.second }
         Scaffold(
             topBar = {
                 CenterAlignedTopAppBar(
                     title = {
-                        Text("RiseSteps", style = type.titleLarge, fontWeight = FontWeight.Medium)
+                        TextButton(onClick = { sheet = Sheet.Presets }) {
+                            Text(
+                                presetName,
+                                style = type.titleLarge,
+                                fontWeight = FontWeight.Medium,
+                                maxLines = 1,
+                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f, fill = false),
+                            )
+                            Icon(Icons.Rounded.ArrowDropDown, "Choose preset")
+                        }
                     },
                     navigationIcon = {
-                        IconButton(onClick = { practice(p) }) {
-                            Icon(Icons.Rounded.PlayCircleOutline, "Practice final challenge")
+                        IconButton(onClick = { sheet = Sheet.New }) {
+                            Icon(Icons.Rounded.Add, "New preset")
                         }
                     },
                     actions = {
@@ -184,34 +255,41 @@ class Main : ComponentActivity() {
                             .padding(horizontal = 20.dp, vertical = 12.dp),
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        if (armed && draft != null)
+                        if (armed && draft != null) {
                             OutlinedButton(
                                 onClick = { draft = null },
-                                modifier = Modifier.height(58.dp),
+                                modifier = Modifier.height(56.dp),
                             ) {
                                 Text("Discard")
                             }
-                        val off = armed && draft == null
-                        Button(
-                            onClick = {
-                                if (required != null && !off) required.second()
-                                else sheet = if (off) Sheet.Off else Sheet.Arm
-                            },
-                            modifier = Modifier.weight(1f).height(58.dp),
-                            colors =
-                                if (off) ButtonDefaults.filledTonalButtonColors()
-                                else ButtonDefaults.buttonColors(),
-                        ) {
-                            Icon(if (off) Icons.Rounded.AlarmOff else Icons.Rounded.AlarmOn, null)
-                            Spacer(Modifier.width(10.dp))
-                            Text(
-                                when {
-                                    off -> "Turn off alarms"
-                                    required != null -> required.first
-                                    armed -> "Update alarms"
-                                    else -> "Arm ${p.count} alarms"
-                                },
-                                style = type.titleMedium,
+                            Button(
+                                onClick = { toggle(id, true) },
+                                modifier = Modifier.weight(1f).height(56.dp),
+                            ) {
+                                Text("Update alarms")
+                            }
+                        } else {
+                            Column(Modifier.weight(1f).align(Alignment.CenterVertically)) {
+                                Text(
+                                    if (armed) "Next ring in ${countdown(next)}" else "Alarms off",
+                                    style = type.titleMedium,
+                                )
+                                Text(
+                                    if (armed)
+                                        "${clock(Scheduler.date(next))}  ·  ${Scheduler.date(next).day()}"
+                                    else
+                                        "Would start in ${countdown(first.toInstant().toEpochMilli())}",
+                                    style = type.bodyMedium,
+                                    color = colors.onSurfaceVariant,
+                                )
+                            }
+                            Switch(
+                                checked = armed,
+                                onCheckedChange = { toggle(id, it) },
+                                modifier =
+                                    Modifier.align(Alignment.CenterVertically).semantics {
+                                        contentDescription = presetName
+                                    },
                             )
                         }
                     }
@@ -226,14 +304,16 @@ class Main : ComponentActivity() {
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Spacer(Modifier.height(6.dp))
-                Box(
-                    Modifier.widthIn(max = 600.dp)
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(36.dp))
-                        .clickable { sheet = Sheet.Wake }
+                Surface(
+                    onClick = { sheet = Sheet.Wake },
+                    modifier = Modifier.widthIn(max = 600.dp).fillMaxWidth(),
+                    shape = MaterialTheme.shapes.extraLarge,
+                    color = colors.primaryContainer,
                 ) {
-                    Dawn(Modifier.matchParentSize())
-                    Column(Modifier.padding(start = 24.dp, top = 22.dp, bottom = 78.dp)) {
+                    Column(
+                        Modifier.padding(horizontal = 12.dp, vertical = 20.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
                                 "Wake by",
@@ -248,7 +328,7 @@ class Main : ComponentActivity() {
                                 tint = colors.onPrimaryContainer,
                             )
                         }
-                        Row(verticalAlignment = Alignment.Bottom) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
                                 last.format(
                                     DateTimeFormatter.ofPattern(
@@ -256,7 +336,7 @@ class Main : ComponentActivity() {
                                         Locale.US,
                                     )
                                 ),
-                                fontSize = if (is24 || last.hour % 12 !in 1..9) 62.sp else 76.sp,
+                                fontSize = if (is24 || last.hour % 12 !in 1..9) 68.sp else 80.sp,
                                 letterSpacing = (-3).sp,
                                 fontWeight = FontWeight.Medium,
                                 color = colors.onPrimaryContainer,
@@ -264,25 +344,30 @@ class Main : ComponentActivity() {
                             if (!is24)
                                 Text(
                                     if (last.hour < 12) "AM" else "PM",
-                                    Modifier.padding(start = 6.dp, bottom = 12.dp),
+                                    Modifier.padding(start = 8.dp),
                                     style = type.titleLarge,
                                     color = colors.onPrimaryContainer,
                                 )
                         }
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            if (armed && draft == null) "Armed  ·  ${last.day()}" else last.day(),
+                            style = type.bodyLarge,
+                        )
                     }
                 }
-                Row(
-                    Modifier.padding(vertical = 13.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(Icons.Rounded.Alarm, null, Modifier.size(19.dp), tint = colors.primary)
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        (if (armed) "Next" else "First ring") +
-                            "  ${clock(nextRing)}  ·  ${nextRing.day()}",
-                        style = type.bodyMedium,
-                    )
+                Spacer(Modifier.height(16.dp))
+                if (earliest != null && earliest.first != id) {
+                    TextButton(onClick = { sheet = Sheet.Presets }) {
+                        Text(
+                            "Next alarm: ${names.getString(earliest.first.toString(),"")} in ${countdown(earliest.second)}"
+                        )
+                    }
                 }
+                if (required != null)
+                    TextButton(onClick = required.second) {
+                        Text(required.first, color = colors.error)
+                    }
                 if (armed && draft != null)
                     Text(
                         "Current alarms stay on until you update.",
@@ -304,7 +389,9 @@ class Main : ComponentActivity() {
                     Setting(
                         Icons.Rounded.Timeline,
                         "Alarm spacing",
-                        "${p.count} alarms in ${p.span} min  ·  ${modes[p.mode]}",
+                        if (armed && draft == null)
+                            "Next at ${clock(Scheduler.date(next))}  ·  ${p.count} alarms"
+                        else "${p.count} alarms  ·  ${clock(first)} – ${clock(last)}",
                         go(Sheet.Rhythm),
                         arrow,
                     )
@@ -333,7 +420,9 @@ class Main : ComponentActivity() {
                 times.forEachIndexed { i, t ->
                     val final = i == p.count - 1
                     Row(
-                        Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+                        Modifier.fillMaxWidth()
+                            .clickable { practice(p, i) }
+                            .padding(horizontal = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Box(
@@ -365,7 +454,7 @@ class Main : ComponentActivity() {
                                 else colors.onSurface,
                         )
                         Text(
-                            if (p.math(i)) "Math" else "Tap order",
+                            tasks[p.game(i)],
                             style = type.bodyMedium,
                             color = colors.onSurfaceVariant,
                         )
@@ -401,44 +490,76 @@ class Main : ComponentActivity() {
                     }
                 }
             }
-            Sheet.Arm,
-            Sheet.Off -> {
-                val off = sheet == Sheet.Off
+            Sheet.New,
+            Sheet.Rename -> {
+                val create = sheet == Sheet.New
+                var value by
+                    rememberSaveable(sheet) { mutableStateOf(if (create) "" else presetName) }
+                val name = value.trim()
+                val used =
+                    names.all.any { (key, label) ->
+                        (create || key != id.toString()) && label.toString().equals(name, true)
+                    }
                 AlertDialog(
                     onDismissRequest = close,
-                    icon = { Icon(Icons.Rounded.Alarm, null) },
-                    title = { Text(if (off) "Turn off alarms?" else "Start at ${clock(first)}?") },
+                    title = { Text(if (create) "New preset" else "Rename preset") },
                     text = {
-                        Text(
-                            if (off) "Your wake window and preferences will be saved."
-                            else
-                                "${first.day()} at ${clock(first)} → ${last.day()} at ${clock(last)}\n${p.count} alarms  ·  ${p.repeatLabel()}"
-                        )
+                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            if (create)
+                                Text(
+                                    "Copy the settings from $presetName. The new preset starts off."
+                                )
+                            OutlinedTextField(
+                                value,
+                                { if (it.length <= 24) value = it },
+                                label = { Text("Preset name") },
+                                placeholder = { Text("Weekend") },
+                                isError = used,
+                                singleLine = true,
+                            )
+                            if (used) Text("Name already in use", color = colors.error)
+                        }
                     },
                     confirmButton = {
                         TextButton(
+                            enabled = name.isNotEmpty() && !used,
                             onClick = {
-                                if (off) Scheduler.cancel(this)
-                                else if (
-                                    first.isAfter(ZonedDateTime.now()) && permission() == null
-                                ) {
-                                    Scheduler.save(this, p)
-                                    Scheduler.schedule(this, p, last, 0)
-                                } else {
-                                    message("Check your start time and permissions.")
-                                    close()
-                                    return@TextButton
-                                }
-                                draft = null
+                                val target =
+                                    if (create) (names.all.keys.maxOf { it.toInt() } + 1) else id
+                                if (create) Scheduler.save(this, target, p)
+                                names.edit().putString(target.toString(), name).commit()
                                 close()
-                            }
+                                select(target)
+                            },
                         ) {
-                            Text(if (off) "Turn off" else "Arm alarms")
+                            Text(if (create) "Create" else "Save")
                         }
                     },
                     dismissButton = { TextButton(onClick = close) { Text("Cancel") } },
                 )
             }
+            Sheet.Delete ->
+                AlertDialog(
+                    onDismissRequest = close,
+                    title = { Text("Delete $presetName?") },
+                    text = {
+                        Text("This cancels only this preset’s alarms and removes its settings.")
+                    },
+                    confirmButton = {
+                        TextButton(
+                            onClick = {
+                                Scheduler.cancel(this, id)
+                                prefs.edit().clear().commit()
+                                names.edit().remove(id.toString()).commit()
+                                close()
+                                select(names.all.keys.first().toInt())
+                            }
+                        ) {
+                            Text("Delete", color = colors.error)
+                        }
+                    },
+                    dismissButton = { TextButton(onClick = close) { Text("Cancel") } },
+                )
             else ->
                 ModalBottomSheet(
                     onDismissRequest = close,
@@ -452,6 +573,70 @@ class Main : ComponentActivity() {
                         verticalArrangement = Arrangement.spacedBy(16.dp),
                     ) {
                         when (sheet) {
+                            Sheet.Presets -> {
+                                Text("Wake presets", style = type.headlineMedium)
+                                Text(
+                                    "Each preset has its own schedule. Switching keeps other alarms armed.",
+                                    style = type.bodyMedium,
+                                )
+                                if (armed && draft != null)
+                                    Text(
+                                        "Switching discards unapplied edits.",
+                                        color = colors.error,
+                                    )
+                                Group {
+                                    names.all.keys
+                                        .map { it.toInt() }
+                                        .sorted()
+                                        .forEach { key ->
+                                            val plan = Scheduler.read(this@Main, key)
+                                            val store = Scheduler.prefs(this@Main, key)
+                                            val on = store.getLong("next", 0L) != 0L
+                                            val wake =
+                                                if (on) Scheduler.date(store.getLong("last", 0))
+                                                else plan.next(now, false)
+                                            Setting(
+                                                if (on) Icons.Rounded.AlarmOn
+                                                else Icons.Rounded.AlarmOff,
+                                                names.getString(key.toString(), "")!!,
+                                                "${if(on)"On" else "Off"}  ·  ${clock(wake)}  ·  ${plan.repeatLabel()}",
+                                                {
+                                                    close()
+                                                    select(key)
+                                                },
+                                            ) {
+                                                Switch(
+                                                    on,
+                                                    { toggle(key, it) },
+                                                    modifier =
+                                                        Modifier.semantics {
+                                                            contentDescription =
+                                                                names.getString(
+                                                                    key.toString(),
+                                                                    "",
+                                                                )!!
+                                                        },
+                                                )
+                                            }
+                                        }
+                                }
+                                FilledTonalButton(
+                                    onClick = { sheet = Sheet.New },
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) {
+                                    Icon(Icons.Rounded.Add, null)
+                                    Text("New preset")
+                                }
+                                Row {
+                                    TextButton(onClick = { sheet = Sheet.Rename }) {
+                                        Text("Rename")
+                                    }
+                                    if (names.all.size > 1)
+                                        TextButton(onClick = { sheet = Sheet.Delete }) {
+                                            Text("Delete", color = colors.error)
+                                        }
+                                }
+                            }
                             Sheet.Rhythm -> {
                                 Text("Alarm spacing", style = type.headlineMedium)
                                 Options(modes, p.mode) {
@@ -538,13 +723,34 @@ class Main : ComponentActivity() {
                             }
                             Sheet.Tasks -> {
                                 Text("Challenges", style = type.headlineMedium)
-                                Options(tasks, p.type) { edit { type = it } }
+                                Group {
+                                    tasks.forEachIndexed { i, name ->
+                                        Setting(
+                                            listOf(
+                                                Icons.Rounded.Shuffle,
+                                                Icons.Rounded.Calculate,
+                                                Icons.Rounded.GridView,
+                                                Icons.Rounded.Style,
+                                            )[i],
+                                            name,
+                                            listOf(
+                                                "Rotate pairs, memory and math",
+                                                "Solve arithmetic questions",
+                                                "Watch and repeat a pattern",
+                                                "Flip cards to find matching icons",
+                                            )[i],
+                                            { edit { type = i } },
+                                        ) {
+                                            RadioButton(p.type == i, null)
+                                        }
+                                    }
+                                }
                                 Text("Starting difficulty", style = type.titleMedium)
                                 Options(listOf("Gentle", "Standard", "Hard"), p.level - 1) {
                                     edit { level = it + 1 }
                                 }
                                 Text(
-                                    "Each ring raises the difficulty by one level, up to level 7. Mixed alternates math and ordered taps."
+                                    "Each ring adds a level up to 7. Tap any time in your morning timeline to practice that game."
                                 )
                                 FilledTonalButton(onClick = { practice(p) }) {
                                     Text("Practice final challenge silently")

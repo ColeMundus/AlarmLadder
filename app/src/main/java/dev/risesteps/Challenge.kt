@@ -64,10 +64,11 @@ class Challenge : ComponentActivity() {
                 }
                 key(generation) {
                     val demo = Ring.active < 0 && intent.getBooleanExtra("practice", false)
-                    val plan = remember { Scheduler.read(this) }
+                    val plan = remember { Scheduler.read(this, Ring.preset) }
                     val step = remember { Ring.active }
                     val level = if (demo) intent.getIntExtra("level", 1) else plan.difficulty(step)
-                    val math = if (demo) intent.getBooleanExtra("math", true) else plan.math(step)
+                    val game = if (demo) intent.getIntExtra("game", 1) else plan.game(step)
+                    val math = game == 1
                     val token = generation
                     BackHandler { if (demo || !plan.guard) close() }
                     fun finishRing() {
@@ -75,9 +76,14 @@ class Challenge : ComponentActivity() {
                         if (!demo) stopService(Intent(this, Ring::class.java))
                         close()
                     }
-                    val total = if (math) 1 + (level - 1) / 2 else level + 3
+                    val total =
+                        when (game) {
+                            1 -> 1 + (level - 1) / 2
+                            2 -> level + 2
+                            else -> minOf(8, level + 2)
+                        }
                     var done by remember { mutableIntStateOf(0) }
-                    var attempt by remember { mutableIntStateOf(0) }
+
                     fun advance() {
                         if (done + 1 >= total) finishRing() else done++
                     }
@@ -96,7 +102,11 @@ class Challenge : ComponentActivity() {
                                 color = colors.primary,
                             )
                             Text(
-                                if (math) "Solve to dismiss" else "Tap in order",
+                                when (game) {
+                                    1 -> "Solve to dismiss"
+                                    2 -> "Repeat the pattern"
+                                    else -> "Find the pairs"
+                                },
                                 style = type.headlineLarge,
                             )
                             LinearProgressIndicator(
@@ -158,26 +168,8 @@ class Challenge : ComponentActivity() {
                                         }
                                     }
                                 }
-                            else {
-                                Text(
-                                    if (attempt > 0 && done == 0) "Try again from 1"
-                                    else "Find ${done+1} of $total",
-                                    style = type.headlineMedium,
-                                    color = colors.primary,
-                                )
-                                Grid(
-                                    remember(attempt) {
-                                        (1..total).map { it.toString() }.shuffled()
-                                    },
-                                    (1..done).map { it.toString() }.toSet(),
-                                ) {
-                                    if (it.toInt() == done + 1) advance()
-                                    else {
-                                        done = 0
-                                        attempt++
-                                    }
-                                }
-                            }
+                            else if (game == 2) Pattern(total, done, { done = 0 }, { advance() })
+                            else Pairs(total, done) { advance() }
                             if (demo) TextButton(onClick = { close() }) { Text("End practice") }
                             else {
                                 if (plan.pin) {

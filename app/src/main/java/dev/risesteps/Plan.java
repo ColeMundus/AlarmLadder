@@ -86,7 +86,7 @@ final class Plan implements java.io.Serializable, Cloneable {
     return Math.min(7, level + i);
   }
 
-  boolean math(int i) {
-    return type == 1 || (type == 0 && i % 2 == 0);
+  int game(int i) {
+    return type == 0 ? new int[] {3, 2, 1}[Math.floorMod(i, 3)] : type;
   }
 }

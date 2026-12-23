@@ -6,6 +6,7 @@ import android.media.*;
 import android.os.*;
 
 public class Ring extends Service {
+  static int preset;
   static int active = -1;
   static long generation;
   MediaPlayer player;
@@ -27,6 +28,7 @@ public class Ring extends Service {
 
   @Override
   public int onStartCommand(Intent intent, int flags, int id) {
+    preset = intent.getIntExtra("preset", 0);
     active = intent.getIntExtra("step", 0);
     generation++;
     channel(this);

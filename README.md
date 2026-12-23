@@ -1,26 +1,30 @@
 # RiseSteps
 
-One wake-up window for Android 10 and newer. Pick a deadline and move the entire morning with it. The app stores your plan on the device and requests no internet permission.
+Independent wake-up presets for Android 10 and newer. Pick a deadline and move the entire morning with it. The app stores your plan on the device and requests no internet permission.
 
 [Download the Android APK](https://github.com/ColeMundus/RiseSteps/releases/latest/download/RiseSteps.apk)
 
-<img src="docs/plan.png" width="250" alt="Wake window with custom gaps"> <img src="docs/dark.png" width="250" alt="Dark theme with the same wake window"> <img src="docs/challenge.png" width="250" alt="Silent math practice">
+<img src="docs/plan.png" width="250" alt="Wake window with custom gaps"> <img src="docs/dark.png" width="250" alt="Dark theme with the same wake window"> <img src="docs/challenge.png" width="250" alt="Silent card matching practice">
 
 ## Material You
 
-The interface uses [Jetpack Compose Material 3](https://developer.android.com/develop/ui/compose/designsystems/material3), following the [Reply sample](https://github.com/android/compose-samples/tree/main/Reply). The sunrise, controls, bottom sheets and challenges use the system dynamic palette on Android 12 and later. Older devices use the standard Material light and dark palettes.
+The interface uses [Jetpack Compose Material 3](https://developer.android.com/develop/ui/compose/designsystems/material3), following the [Reply sample](https://github.com/android/compose-samples/tree/main/Reply). The wake-time display, controls, bottom sheets and challenges use the system dynamic palette on Android 12 and later. Older devices use the standard Material light and dark palettes.
 
 ## Set a morning
 
 1. Allow notifications and full-screen alarms if prompted. Check the system alarm volume and default alarm sound.
-2. Tap the **Wake by** illustration to set the final wake time. The default gaps of 10, 5, 2 and 1 minutes give you five rings. For a 7 AM deadline they land at 6:42, 6:52, 6:57, 6:59 and 7:00.
+2. Tap the **Wake by** time to set the final wake time. The default gaps of 10, 5, 2 and 1 minutes give you five rings. For a 7 AM deadline they land at 6:42, 6:52, 6:57, 6:59 and 7:00.
 3. Open **Alarm spacing**. Choose **Even** or **Shrinking** to set the first ring and total count (2 to 12 including both endpoints). **Custom** accepts a list of whole-minute intervals. The maximum window is 12 hours.
-4. Open **Repeat** and select weekdays to repeat, or leave all days clear to run once. Weekdays refer to the final ring. Arming uses the next complete window. Check the date in the confirmation dialog.
-5. Open **Challenges** to pick a starting difficulty and try the final challenge silently. Tap **Arm** to schedule. To shift an armed schedule, tap the wake time and choose **Update alarms**. Your existing alarms remain active until you confirm.
+4. Open **Repeat** and select weekdays to repeat, or leave all days clear to run once. Weekdays refer to the final ring. Arming uses the next complete window. Check the date under the wake time.
+5. Open **Challenges** to pick a starting difficulty and try the final challenge silently. Tap any timeline row for silent practice. Use the switch at the bottom to arm the preset and see how long until its next ring. To shift an armed schedule, tap the wake time and choose **Update alarms**. Your existing alarms remain active until you confirm.
+
+## Manage presets
+
+Tap **+** to copy the current settings to a new, initially disabled preset. Tap the preset name at the top to switch, rename, delete or toggle individual presets. Each can repeat on different days. To set up two schedules, choose weekdays for Morning, create Weekend, select Saturday and Sunday, and turn on each switch. If two rings overlap, the latest challenge takes over.
 
 ## While ringing
 
-Each solution dismisses one ring. Mixed mode alternates arithmetic and ordered taps. Difficulty rises one level per ring up to level 7. A new ring replaces an unfinished challenge. When the phone is unlocked, tap the alarm notification to open the challenge.
+Each solution dismisses one ring. Mixed mode cycles through Pairs, Memory and Math. Match hidden icons, repeat the flashed sequence or solve arithmetic. Replay the same pattern if you need another look. Difficulty rises one level per ring up to level 7. A new ring replaces an unfinished challenge. When the phone is unlocked, tap the alarm notification to open the challenge.
 
 The sliders icon opens dismissal settings. Back blocking is on by default. Optional Android screen pinning requires system support and user confirmation. The system unpin gesture remains available. Hold the emergency exit for five seconds to silence the current ring. Each ring times out after 15 minutes.
 
@@ -28,7 +32,7 @@ The sliders icon opens dismissal settings. Back blocking is on by default. Optio
 
 This is an early release. Try a short window with the screen locked and keep a backup alarm until you verify sound and full-screen behavior on your phone. Force-stopping the app, disabling permissions or muting alarms can prevent a wake-up. Re-arm after a force stop. Check the preview after time-zone or daylight-saving changes.
 
-The scheduler registers the next exact alarm using AlarmManager.setAlarmClock and advances on delivery. A boot receiver restores pending alarms from device-protected storage. Sound and vibration run in a foreground service.
+The scheduler registers the next exact alarm for each armed preset using AlarmManager.setAlarmClock and advances on delivery. A boot receiver restores pending alarms from device-protected storage. Sound and vibration run in a foreground service.
 
 ## Build
 

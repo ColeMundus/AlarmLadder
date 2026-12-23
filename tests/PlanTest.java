@@ -6,6 +6,12 @@ import java.util.*;
 public class PlanTest {
   public static void main(String[] args) {
     Plan p = new Plan();
+    assert p.game(0) == 3 && p.game(1) == 2 && p.game(2) == 1;
+    Plan weekend = p.duplicate();
+    weekend.days = 96;
+    weekend.type = 2;
+    assert p.days == 0 && p.type == 0 && weekend.game(5) == 2;
+    assert weekend.next(ZonedDateTime.parse("2026-12-23T00:55:00-06:00[America/Chicago]"), false).getDayOfWeek() == DayOfWeek.SATURDAY;
     p.mode = 2;
     p.applyCustom();
     assert Arrays.equals(p.gaps(), new int[] {10, 5, 2, 1});
