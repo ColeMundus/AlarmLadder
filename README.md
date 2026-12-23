@@ -22,7 +22,7 @@ The interface uses [Jetpack Compose Material 3](https://developer.android.com/de
 
 Tap **Alarm sound** to pick a tone for this preset or preview it for up to four seconds. Volume follows the phone’s alarm stream. Changing volume in Android settings affects all alarms. RiseSteps tries the system default alarm and then the ringtone if a selected tone becomes unavailable.
 
-**Android confirmed** means the device’s next alarm clock matches the scheduled time and identifies RiseSteps. Android only reports the first alarm through this check. It cannot confirm audibility. Tap any time in the compact morning schedule to practice its challenge silently.
+**Android confirmed** means the device’s next alarm clock matches the scheduled time and identifies RiseSteps. Android only reports the first alarm through this check. It cannot confirm audibility. Tap a timeline icon to practice its challenge silently. Swipe the timeline to reveal more rings. Faded edges indicate which way to scroll. Swipe outside the timeline to change presets.
 
 ## Manage presets
 

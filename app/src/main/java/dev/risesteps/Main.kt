@@ -320,10 +320,6 @@ class Main : ComponentActivity() {
         val times = p.steps(last)
         val first = times.first()
         val toneTitle = remember(p.tone, refresh) { Tone.name(this, p.tone) }
-        val volume =
-            getSystemService(AudioManager::class.java).getStreamVolume(AudioManager.STREAM_ALARM)
-        val maxVolume =
-            getSystemService(AudioManager::class.java).getStreamMaxVolume(AudioManager.STREAM_ALARM)
         val systemNext =
             remember(refresh, now, next) {
                 getSystemService(android.app.AlarmManager::class.java).nextAlarmClock
@@ -540,60 +536,7 @@ class Main : ComponentActivity() {
                     .padding(horizontal = 18.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Spacer(Modifier.height(6.dp))
-                Surface(
-                    onClick = { sheet = Sheet.Wake },
-                    modifier = Modifier.widthIn(max = 600.dp).fillMaxWidth(),
-                    shape = MaterialTheme.shapes.extraLarge,
-                    color = colors.primaryContainer,
-                ) {
-                    Column(
-                        Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                "Wake by",
-                                style = type.titleMedium,
-                                color = colors.onPrimaryContainer,
-                            )
-                            Spacer(Modifier.width(8.dp))
-                            Icon(
-                                Icons.Rounded.Edit,
-                                null,
-                                Modifier.size(16.dp),
-                                tint = colors.onPrimaryContainer,
-                            )
-                        }
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                last.format(
-                                    DateTimeFormatter.ofPattern(
-                                        if (is24) "HH:mm" else "h:mm",
-                                        Locale.US,
-                                    )
-                                ),
-                                fontSize = if (is24 || last.hour % 12 !in 1..9) 68.sp else 80.sp,
-                                letterSpacing = (-3).sp,
-                                fontWeight = FontWeight.Medium,
-                                color = colors.onPrimaryContainer,
-                            )
-                            if (!is24)
-                                Text(
-                                    if (last.hour < 12) "AM" else "PM",
-                                    Modifier.padding(start = 8.dp),
-                                    style = type.titleLarge,
-                                    color = colors.onPrimaryContainer,
-                                )
-                        }
-                        Spacer(Modifier.height(6.dp))
-                        Text(
-                            if (armed && draft == null) "Armed  ·  ${last.day()}" else last.day(),
-                            style = type.bodyLarge,
-                        )
-                    }
-                }
-                Spacer(Modifier.height(4.dp))
+                WakeTime(last, is24) { sheet = Sheet.Wake }
                 if (due != 0L) {
                     FilledTonalButton(
                         onClick = { Verification.confirm(this@Main, id, due) },
@@ -630,47 +573,29 @@ class Main : ComponentActivity() {
                     }
                 Morning(p, times, is24, if (draft == null) next else 0L) { practice(p, it) }
                 Group {
-                    fun go(s: Sheet) = { sheet = s }
-                    val arrow: @Composable () -> Unit = { Icon(Icons.Rounded.ChevronRight, null) }
-                    Setting(
+                    OptionRow(
                         Icons.Rounded.Timeline,
                         "Alarm spacing",
-                        if (armed && draft == null)
-                            "Next at ${clock(Scheduler.date(next))}  ·  ${p.count} alarms"
-                        else "${p.count} alarms  ·  ${clock(first)} – ${clock(last)}",
-                        go(Sheet.Rhythm),
-                        arrow,
-                    )
-                    Setting(
-                        Icons.Rounded.VolumeUp,
-                        "Alarm sound",
-                        "$toneTitle  ·  $volume/$maxVolume",
-                        go(Sheet.Sound),
-                        arrow,
-                    )
-                    Setting(
-                        Icons.Rounded.EventRepeat,
-                        "Repeat",
-                        p.repeatLabel(),
-                        go(Sheet.Days),
-                        arrow,
-                    )
-                    Setting(
-                        Icons.Rounded.Extension,
-                        "Challenges",
-                        "${tasks[p.type]}  ·  Levels ${p.level}–${p.difficulty(p.count-1)}",
-                        go(Sheet.Tasks),
-                        arrow,
-                    )
-                    Setting(
+                        "${p.count} in ${p.span} min",
+                    ) {
+                        sheet = Sheet.Rhythm
+                    }
+                    OptionRow(Icons.Rounded.VolumeUp, "Alarm sound", toneTitle) {
+                        sheet = Sheet.Sound
+                    }
+                    OptionRow(Icons.Rounded.EventRepeat, "Repeat", p.repeatLabel()) {
+                        sheet = Sheet.Days
+                    }
+                    OptionRow(Icons.Rounded.Extension, "Challenges", tasks[p.type]) {
+                        sheet = Sheet.Tasks
+                    }
+                    OptionRow(
                         Icons.Rounded.WbSunny,
                         "Wake-up check",
-                        if (p.verifyMinutes == 0) "Off"
-                        else
-                            "${p.verifyMinutes} min after dismissal  ·  ${p.responseSeconds}s to reply",
-                        go(Sheet.Verify),
-                        arrow,
-                    )
+                        if (p.verifyMinutes == 0) "Off" else "After ${p.verifyMinutes} min",
+                    ) {
+                        sheet = Sheet.Verify
+                    }
                 }
                 Spacer(Modifier.height(28.dp))
             }
