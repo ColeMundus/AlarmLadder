@@ -34,6 +34,8 @@ public class Scheduler extends BroadcastReceiver {
     p.level = s.getInt("level", 1);
     p.type = s.getInt("type", 0);
     p.custom = s.getString("custom", p.custom);
+    p.verifyMinutes = s.getInt("verifyMinutes", 0);
+    p.responseSeconds = s.getInt("responseSeconds", 60);
     p.pin = s.getBoolean("pin", false);
     p.guard = s.getBoolean("guard", true);
     return p;
@@ -50,6 +52,8 @@ public class Scheduler extends BroadcastReceiver {
         .putInt("level", p.level)
         .putInt("type", p.type)
         .putString("custom", p.custom)
+        .putInt("verifyMinutes", p.verifyMinutes)
+        .putInt("responseSeconds", p.responseSeconds)
         .putBoolean("pin", p.pin)
         .putBoolean("guard", p.guard)
         .commit();
@@ -103,6 +107,7 @@ public class Scheduler extends BroadcastReceiver {
   }
 
   private void restore(Context c, Intent intent, int id) {
+    if (!"ring".equals(intent.getAction())) Verification.restore(c, id);
     SharedPreferences s = prefs(c, id);
     long next = s.getLong("next", 0);
     if (next == 0 || !exact(c)) return;

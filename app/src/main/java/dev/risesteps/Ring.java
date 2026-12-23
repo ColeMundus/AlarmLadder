@@ -7,6 +7,7 @@ import android.os.*;
 
 public class Ring extends Service {
   static int preset;
+  static boolean verification;
   static int active = -1;
   static long generation;
   MediaPlayer player;
@@ -28,6 +29,7 @@ public class Ring extends Service {
 
   @Override
   public int onStartCommand(Intent intent, int flags, int id) {
+    verification = intent.getBooleanExtra("verification", false);
     preset = intent.getIntExtra("preset", 0);
     active = intent.getIntExtra("step", 0);
     generation++;
@@ -42,7 +44,8 @@ public class Ring extends Service {
     Notification n =
         new Notification.Builder(this, "wake")
             .setSmallIcon(R.drawable.sun)
-            .setContentTitle("RiseSteps  ·  Alarm " + (active + 1))
+            .setContentTitle(
+                verification ? "Wake-up check missed" : "RiseSteps  ·  Alarm " + (active + 1))
             .setContentText("Tap to solve your wake-up challenge")
             .setOngoing(true)
             .setCategory(Notification.CATEGORY_ALARM)

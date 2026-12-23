@@ -22,6 +22,12 @@ The interface uses [Jetpack Compose Material 3](https://developer.android.com/de
 
 Swipe left or right between presets. Swipe past the last preset to create one with a name and wake time. Use the three-dot menu for **New preset**, **Clone**, **Rename** or **Delete**. A clone copies the settings on screen. New presets and clones start off. Open the sliders icon and choose **Manage presets** to toggle multiple schedules. Each can repeat on different days. To set up two schedules, choose weekdays for Morning, create Weekend, select Saturday and Sunday, and turn on each switch. If two rings overlap, the latest challenge takes over.
 
+## Wake-up verification
+
+Open **Wake-up check** on a preset to enable a follow-up 1–30 minutes after you solve its final challenge. The switch is off by default. Choose 30, 60 or 120 seconds to respond. These settings save immediately without moving your scheduled alarms.
+
+Choose **I’m awake** on the completion screen, in the notification or on the preset to skip just that check. If you miss the countdown, the alarm rings once more unless another alarm is already sounding. The retry accepts **I’m awake** or the final challenge. Practice, emergency exits and timeouts do not start checks.
+
 ## While ringing
 
 Each solution dismisses one ring. Mixed mode cycles through Pairs, Memory and Math. Match hidden icons, repeat the flashed sequence or solve arithmetic. Replay the same pattern if you need another look. Difficulty rises one level per ring up to level 7. A new ring replaces an unfinished challenge. When the phone is unlocked, tap the alarm notification to open the challenge.

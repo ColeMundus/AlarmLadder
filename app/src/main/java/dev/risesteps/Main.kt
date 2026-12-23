@@ -42,6 +42,7 @@ private enum class Sheet {
     Rhythm,
     Days,
     Tasks,
+    Verify,
     Settings,
     None,
 }
@@ -296,6 +297,15 @@ class Main : ComponentActivity() {
         val names = Scheduler.names(this)
         val presetName = names.getString(id.toString(), "Morning")!!
         val prefs = Scheduler.prefs(this, id)
+        var due by remember(id) { mutableLongStateOf(prefs.getLong("checkDue", 0)) }
+        DisposableEffect(id) {
+            val listener =
+                SharedPreferences.OnSharedPreferenceChangeListener { store, key ->
+                    if (key == "checkDue") due = store.getLong("checkDue", 0)
+                }
+            prefs.registerOnSharedPreferenceChangeListener(listener)
+            onDispose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
+        }
         val next = prefs.getLong("next", 0)
         val armed = next != 0L
         val p = draft ?: Scheduler.read(this, id)
@@ -340,6 +350,7 @@ class Main : ComponentActivity() {
                     "$name · First alarm in ${countdown(start.toInstant().toEpochMilli())} at ${clock(start)}, ${start.day()}"
                 )
             } else {
+                Verification.cancel(this, key)
                 Scheduler.cancel(this, key)
                 message("$name turned off")
             }
@@ -562,6 +573,14 @@ class Main : ComponentActivity() {
                     }
                 }
                 Spacer(Modifier.height(16.dp))
+                if (due != 0L) {
+                    FilledTonalButton(
+                        onClick = { Verification.confirm(this@Main, id, due) },
+                        modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp),
+                    ) {
+                        Text("I’m awake  ·  Skip check at ${clock(Scheduler.date(due))}")
+                    }
+                }
                 if (earliest != null && earliest.first != id) {
                     TextButton(onClick = { select(earliest.first) }) {
                         Text(
@@ -612,6 +631,15 @@ class Main : ComponentActivity() {
                         "Challenges",
                         "${tasks[p.type]}  ·  Levels ${p.level}–${p.difficulty(p.count-1)}",
                         go(Sheet.Tasks),
+                        arrow,
+                    )
+                    Setting(
+                        Icons.Rounded.WbSunny,
+                        "Wake-up check",
+                        if (p.verifyMinutes == 0) "Off"
+                        else
+                            "${p.verifyMinutes} min after dismissal  ·  ${p.responseSeconds}s to reply",
+                        go(Sheet.Verify),
                         arrow,
                     )
                 }
@@ -750,6 +778,7 @@ class Main : ComponentActivity() {
                     confirmButton = {
                         TextButton(
                             onClick = {
+                                Verification.cancel(this, id)
                                 Scheduler.cancel(this, id)
                                 prefs.edit().clear().commit()
                                 names.edit().remove(id.toString()).commit()
@@ -916,6 +945,67 @@ class Main : ComponentActivity() {
                                     }
                                 }
                                 Text("Days apply to the final wake time.", style = type.bodyMedium)
+                            }
+                            Sheet.Verify -> {
+                                Text("Wake-up check", style = type.headlineMedium)
+                                fun configure(minutes: Int, seconds: Int = p.responseSeconds) {
+                                    val updated =
+                                        p.duplicate().apply {
+                                            verifyMinutes = minutes
+                                            responseSeconds = seconds
+                                        }
+                                    if (draft != null) draft = updated
+                                    prefs
+                                        .edit()
+                                        .putInt("verifyMinutes", minutes)
+                                        .putInt("responseSeconds", seconds)
+                                        .commit()
+                                    if (minutes == 0) Verification.cancel(this@Main, id)
+                                    refresh++
+                                }
+                                val enabled = p.verifyMinutes > 0
+                                Group {
+                                    Setting(
+                                        Icons.Rounded.WbSunny,
+                                        "Check that I’m awake",
+                                        "After the final challenge",
+                                        { configure(if (enabled) 0 else 5) },
+                                    ) {
+                                        Switch(enabled, null)
+                                    }
+                                }
+                                if (enabled) {
+                                    Text(
+                                        "Check after ${p.verifyMinutes} min",
+                                        style = type.titleMedium,
+                                    )
+                                    Slider(
+                                        p.verifyMinutes.toFloat(),
+                                        { configure(it.toInt()) },
+                                        valueRange = 1f..30f,
+                                        steps = 28,
+                                    )
+                                    Text("Time to respond", style = type.titleMedium)
+                                    val options = listOf(30, 60, 120)
+                                    Options(
+                                        listOf("30 sec", "1 min", "2 min"),
+                                        options.indexOf(p.responseSeconds),
+                                    ) {
+                                        configure(p.verifyMinutes, options[it])
+                                    }
+                                }
+                                Text(
+                                    "Tap “I’m awake” after solving the last challenge or from the notification to skip that check. If you miss it, the alarm rings once more."
+                                )
+                                if (due != 0L)
+                                    FilledTonalButton(
+                                        onClick = {
+                                            Verification.confirm(this@Main, id, due)
+                                            close()
+                                        }
+                                    ) {
+                                        Text("I’m awake · Skip this check")
+                                    }
                             }
                             Sheet.Tasks -> {
                                 Text("Challenges", style = type.headlineMedium)

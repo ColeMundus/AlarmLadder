@@ -71,9 +71,29 @@ class Challenge : ComponentActivity() {
                     val math = game == 1
                     val token = generation
                     BackHandler { if (demo || !plan.guard) close() }
-                    fun finishRing() {
+                    fun finishRing(solved: Boolean = false) {
                         if (token != Ring.generation) return
-                        if (!demo) stopService(Intent(this, Ring::class.java))
+                        if (!demo) {
+                            val preset = Ring.preset
+                            val check =
+                                solved &&
+                                    !Ring.verification &&
+                                    step == plan.count - 1 &&
+                                    plan.verifyMinutes > 0
+                            stopService(Intent(this, Ring::class.java))
+                            if (check) {
+                                val due = Verification.begin(this, preset, plan)
+                                if (due != 0L) {
+                                    if (
+                                        getSystemService(ActivityManager::class.java)
+                                            .lockTaskModeState ==
+                                            ActivityManager.LOCK_TASK_MODE_PINNED
+                                    )
+                                        runCatching { stopLockTask() }
+                                    startActivity(Verification.screen(this, preset, due))
+                                }
+                            }
+                        }
                         close()
                     }
                     val total =
@@ -85,7 +105,7 @@ class Challenge : ComponentActivity() {
                     var done by remember { mutableIntStateOf(0) }
 
                     fun advance() {
-                        if (done + 1 >= total) finishRing() else done++
+                        if (done + 1 >= total) finishRing(true) else done++
                     }
                     Surface(Modifier.fillMaxSize()) {
                         Column(
@@ -97,6 +117,7 @@ class Challenge : ComponentActivity() {
                         ) {
                             Text(
                                 if (demo) "Silent practice  ·  Level $level"
+                                else if (Ring.verification) "Missed wake-up check"
                                 else "Alarm ${step+1}  ·  Level $level",
                                 style = type.titleMedium,
                                 color = colors.primary,
@@ -172,6 +193,10 @@ class Challenge : ComponentActivity() {
                             else Pairs(total, done) { advance() }
                             if (demo) TextButton(onClick = { close() }) { Text("End practice") }
                             else {
+                                if (Ring.verification)
+                                    FilledTonalButton(onClick = { finishRing() }) {
+                                        Text("I’m awake")
+                                    }
                                 if (plan.pin) {
                                     LaunchedEffect(Unit) {
                                         if (!offered) {
