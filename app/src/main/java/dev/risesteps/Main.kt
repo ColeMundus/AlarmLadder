@@ -14,6 +14,7 @@ import androidx.activity.*
 import androidx.activity.compose.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.pager.*
 import androidx.compose.foundation.shape.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
@@ -61,12 +62,11 @@ private fun Plan.repeatLabel() =
     }
 
 class Main : ComponentActivity() {
-    private var selection by mutableIntStateOf(0)
+    private var targetPage by mutableStateOf<Int?>(null)
 
     private fun select(id: Int) {
         val names = Scheduler.names(this).all
-        selection = if (names.containsKey(id.toString())) id else names.keys.first().toInt()
-        getPreferences(0).edit().putInt("current", selection).apply()
+        targetPage = if (names.containsKey(id.toString())) id else names.keys.minOf { it.toInt() }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -85,7 +85,7 @@ class Main : ComponentActivity() {
                 intent.getIntExtra("preset", 0)
             else getPreferences(0).getInt("current", 0)
         )
-        setContent { RiseTheme { key(selection) { Home() } } }
+        setContent { RiseTheme { PresetPager() } }
     }
 
     override fun onResume() {
@@ -149,9 +149,11 @@ class Main : ComponentActivity() {
     }
 
     @Composable
-    private fun Home() {
-        var sheet by rememberSaveable { mutableStateOf(Sheet.None) }
-        var draft by rememberSaveable { mutableStateOf<Plan?>(null) }
+    private fun PresetPager() {
+        val request = targetPage
+        val ids = Scheduler.names(this).all.keys.map(String::toInt).sorted()
+        val pager =
+            rememberPagerState(initialPage = ids.indexOf(request).coerceAtLeast(0)) { ids.size }
         var now by remember { mutableStateOf(ZonedDateTime.now()) }
         LaunchedEffect(refresh) {
             while (true) {
@@ -161,7 +163,29 @@ class Main : ComponentActivity() {
                 delay(1500)
             }
         }
-        val id = selection
+        LaunchedEffect(request, ids) {
+            if (request != null) {
+                pager.scrollToPage(ids.indexOf(request).coerceAtLeast(0))
+                targetPage = null
+            } else {
+                snapshotFlow { pager.settledPage }
+                    .collect { page ->
+                        ids.getOrNull(page)?.let {
+                            getPreferences(0).edit().putInt("current", it).apply()
+                        }
+                    }
+            }
+        }
+        HorizontalPager(state = pager, modifier = Modifier.fillMaxSize(), key = { ids[it] }) { page
+            ->
+            Home(ids[page], page, ids.size, now)
+        }
+    }
+
+    @Composable
+    private fun Home(id: Int, page: Int, pageCount: Int, now: ZonedDateTime) {
+        var sheet by rememberSaveable { mutableStateOf(Sheet.None) }
+        var draft by rememberSaveable { mutableStateOf<Plan?>(null) }
         val names = Scheduler.names(this)
         val presetName = names.getString(id.toString(), "Morning")!!
         val prefs = Scheduler.prefs(this, id)
@@ -224,16 +248,42 @@ class Main : ComponentActivity() {
             topBar = {
                 CenterAlignedTopAppBar(
                     title = {
-                        TextButton(onClick = { sheet = Sheet.Presets }) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Text(
                                 presetName,
                                 style = type.titleLarge,
                                 fontWeight = FontWeight.Medium,
                                 maxLines = 1,
                                 overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f, fill = false),
                             )
-                            Icon(Icons.Rounded.ArrowDropDown, "Choose preset")
+                            if (pageCount > 1) {
+                                if (pageCount > 9)
+                                    Text(
+                                        "${page+1} / $pageCount",
+                                        style = type.labelSmall,
+                                        color = colors.primary,
+                                    )
+                                else
+                                    Row(
+                                        Modifier.padding(top = 5.dp).semantics {
+                                            contentDescription = "Preset ${page+1} of $pageCount"
+                                        },
+                                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                    ) {
+                                        repeat(pageCount) { index ->
+                                            Surface(
+                                                Modifier.size(
+                                                    if (index == page) 18.dp else 6.dp,
+                                                    6.dp,
+                                                ),
+                                                shape = CircleShape,
+                                                color =
+                                                    if (index == page) colors.primary
+                                                    else colors.outlineVariant,
+                                            ) {}
+                                        }
+                                    }
+                            }
                         }
                     },
                     navigationIcon = {
@@ -243,7 +293,7 @@ class Main : ComponentActivity() {
                     },
                     actions = {
                         IconButton(onClick = { sheet = Sheet.Settings }) {
-                            Icon(Icons.Rounded.Tune, "Dismissal settings")
+                            Icon(Icons.Rounded.Tune, "Preset and dismissal settings")
                         }
                     },
                 )
@@ -358,7 +408,7 @@ class Main : ComponentActivity() {
                 }
                 Spacer(Modifier.height(16.dp))
                 if (earliest != null && earliest.first != id) {
-                    TextButton(onClick = { sheet = Sheet.Presets }) {
+                    TextButton(onClick = { select(earliest.first) }) {
                         Text(
                             "Next alarm: ${names.getString(earliest.first.toString(),"")} in ${countdown(earliest.second)}"
                         )
@@ -525,8 +575,19 @@ class Main : ComponentActivity() {
                             enabled = name.isNotEmpty() && !used,
                             onClick = {
                                 val target =
-                                    if (create) (names.all.keys.maxOf { it.toInt() } + 1) else id
-                                if (create) Scheduler.save(this, target, p)
+                                    if (create)
+                                        maxOf(
+                                            getPreferences(0).getInt("nextPresetId", 1),
+                                            names.all.keys.maxOf { it.toInt() } + 1,
+                                        )
+                                    else id
+                                if (create) {
+                                    Scheduler.save(this, target, p)
+                                    getPreferences(0)
+                                        .edit()
+                                        .putInt("nextPresetId", target + 1)
+                                        .apply()
+                                }
                                 names.edit().putString(target.toString(), name).commit()
                                 close()
                                 select(target)
@@ -552,7 +613,11 @@ class Main : ComponentActivity() {
                                 prefs.edit().clear().commit()
                                 names.edit().remove(id.toString()).commit()
                                 close()
-                                select(names.all.keys.first().toInt())
+                                select(
+                                    names.all.keys
+                                        .map(String::toInt)
+                                        .sorted()[page.coerceAtMost(pageCount - 2)]
+                                )
                             }
                         ) {
                             Text("Delete", color = colors.error)
@@ -579,11 +644,6 @@ class Main : ComponentActivity() {
                                     "Each preset has its own schedule. Switching keeps other alarms armed.",
                                     style = type.bodyMedium,
                                 )
-                                if (armed && draft != null)
-                                    Text(
-                                        "Switching discards unapplied edits.",
-                                        color = colors.error,
-                                    )
                                 Group {
                                     names.all.keys
                                         .map { it.toInt() }
@@ -757,7 +817,13 @@ class Main : ComponentActivity() {
                                 }
                             }
                             Sheet.Settings -> {
-                                Text("Dismissal settings", style = type.headlineMedium)
+                                Text("Settings", style = type.headlineMedium)
+                                FilledTonalButton(
+                                    onClick = { sheet = Sheet.Presets },
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) {
+                                    Text("Manage presets")
+                                }
                                 Group {
                                     Setting(
                                         Icons.Rounded.Lock,

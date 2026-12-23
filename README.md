@@ -20,13 +20,13 @@ The interface uses [Jetpack Compose Material 3](https://developer.android.com/de
 
 ## Manage presets
 
-Tap **+** to copy the current settings to a new, initially disabled preset. Tap the preset name at the top to switch, rename, delete or toggle individual presets. Each can repeat on different days. To set up two schedules, choose weekdays for Morning, create Weekend, select Saturday and Sunday, and turn on each switch. If two rings overlap, the latest challenge takes over.
+Tap **+** to copy the current settings to a new, initially disabled preset. Swipe left or right to switch presets. Dots below the name show your position. Open the sliders icon and choose **Manage presets** to rename, delete or toggle individual presets. Each can repeat on different days. To set up two schedules, choose weekdays for Morning, create Weekend, select Saturday and Sunday, and turn on each switch. If two rings overlap, the latest challenge takes over.
 
 ## While ringing
 
 Each solution dismisses one ring. Mixed mode cycles through Pairs, Memory and Math. Match hidden icons, repeat the flashed sequence or solve arithmetic. Replay the same pattern if you need another look. Difficulty rises one level per ring up to level 7. A new ring replaces an unfinished challenge. When the phone is unlocked, tap the alarm notification to open the challenge.
 
-The sliders icon opens dismissal settings. Back blocking is on by default. Optional Android screen pinning requires system support and user confirmation. The system unpin gesture remains available. Hold the emergency exit for five seconds to silence the current ring. Each ring times out after 15 minutes.
+The sliders icon opens settings. Back blocking is on by default. Optional Android screen pinning requires system support and user confirmation. The system unpin gesture remains available. Hold the emergency exit for five seconds to silence the current ring. Each ring times out after 15 minutes.
 
 ## Testing and limitations
 
