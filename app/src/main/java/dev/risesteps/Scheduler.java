@@ -1,0 +1,104 @@
+package dev.risesteps;
+
+import android.app.*;
+import android.content.*;
+import android.os.Build;
+import java.time.*;
+
+public class Scheduler extends BroadcastReceiver {
+  static SharedPreferences prefs(Context c) {
+    return c.createDeviceProtectedStorageContext().getSharedPreferences("wake", 0);
+  }
+
+  static Plan read(Context c) {
+    SharedPreferences s = prefs(c);
+    Plan p = new Plan();
+    p.end = s.getInt("end", p.end);
+    p.span = s.getInt("span", p.span);
+    p.count = s.getInt("count", p.count);
+    p.mode = s.getInt("mode", p.mode);
+    p.days = s.getInt("days", 0);
+    p.level = s.getInt("level", 1);
+    p.type = s.getInt("type", 0);
+    p.custom = s.getString("custom", p.custom);
+    p.pin = s.getBoolean("pin", false);
+    p.guard = s.getBoolean("guard", true);
+    return p;
+  }
+
+  static void save(Context c, Plan p) {
+    prefs(c)
+        .edit()
+        .putInt("end", p.end)
+        .putInt("span", p.span)
+        .putInt("count", p.count)
+        .putInt("mode", p.mode)
+        .putInt("days", p.days)
+        .putInt("level", p.level)
+        .putInt("type", p.type)
+        .putString("custom", p.custom)
+        .putBoolean("pin", p.pin)
+        .putBoolean("guard", p.guard)
+        .commit();
+  }
+
+  static PendingIntent trigger(Context c, long at) {
+    return PendingIntent.getBroadcast(
+        c,
+        0,
+        new Intent(c, Scheduler.class).setAction("ring").putExtra("at", at),
+        PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+  }
+
+  static void cancel(Context c) {
+    c.getSystemService(AlarmManager.class).cancel(trigger(c, 0));
+    prefs(c).edit().remove("last").remove("next").commit();
+  }
+
+  static ZonedDateTime date(long t) {
+    return Instant.ofEpochMilli(t).atZone(ZoneId.systemDefault());
+  }
+
+  static boolean exact(Context c) {
+    return Build.VERSION.SDK_INT < 31
+        || c.getSystemService(AlarmManager.class).canScheduleExactAlarms();
+  }
+
+  static void schedule(Context c, Plan p, ZonedDateTime last, int index) {
+    long at = p.steps(last)[index].toInstant().toEpochMilli();
+    PendingIntent show =
+        PendingIntent.getActivity(c, 0, new Intent(c, Main.class), PendingIntent.FLAG_IMMUTABLE);
+    c.getSystemService(AlarmManager.class)
+        .setAlarmClock(new AlarmManager.AlarmClockInfo(at, show), trigger(c, at));
+    prefs(c)
+        .edit()
+        .putLong("last", last.toInstant().toEpochMilli())
+        .putLong("next", at)
+        .putInt("index", index)
+        .putString("zone", ZoneId.systemDefault().getId())
+        .commit();
+  }
+
+  @Override
+  public void onReceive(Context c, Intent intent) {
+    SharedPreferences s = prefs(c);
+    long next = s.getLong("next", 0);
+    if (next == 0 || !exact(c)) return;
+    Plan p = read(c);
+    int i = s.getInt("index", 0);
+    ZonedDateTime last = date(s.getLong("last", 0)), now = ZonedDateTime.now();
+    if ("ring".equals(intent.getAction())) {
+      if (intent.getLongExtra("at", 0) != next) return;
+      c.startForegroundService(new Intent(c, Ring.class).putExtra("step", i));
+      i++;
+    } else if (!ZoneId.systemDefault().getId().equals(s.getString("zone", ""))) {
+      last = p.next(now, true);
+      i = 0;
+    }
+    ZonedDateTime[] times = p.steps(last);
+    while (i < p.count && !times[i].isAfter(now)) i++;
+    if (i < p.count) schedule(c, p, last, i);
+    else if (p.days != 0) schedule(c, p, p.next(now.isAfter(last) ? now : last, false), 0);
+    else cancel(c);
+  }
+}

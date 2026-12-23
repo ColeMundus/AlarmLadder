@@ -1,0 +1,36 @@
+package dev.risesteps;
+
+import java.time.*;
+import java.util.*;
+
+public class PlanTest {
+  public static void main(String[] args) {
+    Plan p = new Plan();
+    p.mode = 2;
+    p.applyCustom();
+    assert Arrays.equals(p.gaps(), new int[] {10, 5, 2, 1});
+    assert p.span == 18 && p.count == 5;
+    p.end = 5;
+    p.days = 1;
+    ZonedDateTime sunday = ZonedDateTime.parse("2026-12-20T23:45:00-06:00[America/Chicago]");
+    ZonedDateTime monday = p.next(sunday, false);
+    assert monday.equals(sunday.plusMinutes(20));
+    assert p.steps(monday)[0].equals(sunday.plusMinutes(2));
+    assert p.next(sunday.plusMinutes(3), false).equals(monday.plusWeeks(1));
+    assert p.next(sunday.plusMinutes(3), true).equals(monday);
+    for (int mode = 0; mode <= 1; mode++) {
+      p.mode = mode;
+      for (p.count = 2; p.count <= 12; p.count++) {
+        for (p.span = p.count - 1; p.span <= 720; p.span++) {
+          int[] g = p.gaps();
+          assert g.length == p.count - 1;
+          assert Arrays.stream(g).sum() == p.span;
+          assert Arrays.stream(g).min().getAsInt() > 0;
+          for (int i = 1; i < g.length; i++)
+            assert mode == 0 ? Math.abs(g[i] - g[i - 1]) <= 1 : g[i] <= g[i - 1];
+        }
+      }
+    }
+    System.out.println("Plan tests passed");
+  }
+}
