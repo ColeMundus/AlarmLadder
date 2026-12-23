@@ -43,6 +43,7 @@ private enum class Sheet {
     Days,
     Tasks,
     Verify,
+    Sound,
     Settings,
     None,
 }
@@ -318,6 +319,19 @@ class Main : ComponentActivity() {
             else p.next(now, false)
         val times = p.steps(last)
         val first = times.first()
+        val toneTitle = remember(p.tone, refresh) { Tone.name(this, p.tone) }
+        val volume =
+            getSystemService(AudioManager::class.java).getStreamVolume(AudioManager.STREAM_ALARM)
+        val maxVolume =
+            getSystemService(AudioManager::class.java).getStreamMaxVolume(AudioManager.STREAM_ALARM)
+        val systemNext =
+            remember(refresh, now, next) {
+                getSystemService(android.app.AlarmManager::class.java).nextAlarmClock
+            }
+        val confirmed =
+            armed &&
+                systemNext?.triggerTime == next &&
+                systemNext.showIntent?.creatorPackage == packageName
         val required = remember(refresh) { permission() }
         val gaps = p.gaps().joinToString("  ·  ")
 
@@ -492,7 +506,14 @@ class Main : ComponentActivity() {
                                 )
                                 Text(
                                     if (armed)
-                                        "${clock(Scheduler.date(next))}  ·  ${Scheduler.date(next).day()}"
+                                        "${clock(Scheduler.date(next))}  ·  " +
+                                            when {
+                                                confirmed -> "Android confirmed"
+                                                systemNext != null &&
+                                                    systemNext.triggerTime <= next ->
+                                                    "Another alarm listed first"
+                                                else -> "Unconfirmed · Re-arm"
+                                            }
                                     else
                                         "Would start in ${countdown(first.toInstant().toEpochMilli())}",
                                     style = type.bodyMedium,
@@ -527,7 +548,7 @@ class Main : ComponentActivity() {
                     color = colors.primaryContainer,
                 ) {
                     Column(
-                        Modifier.padding(horizontal = 12.dp, vertical = 20.dp),
+                        Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -572,7 +593,7 @@ class Main : ComponentActivity() {
                         )
                     }
                 }
-                Spacer(Modifier.height(16.dp))
+                Spacer(Modifier.height(4.dp))
                 if (due != 0L) {
                     FilledTonalButton(
                         onClick = { Verification.confirm(this@Main, id, due) },
@@ -607,6 +628,7 @@ class Main : ComponentActivity() {
                     ) {
                         Text("Alarm muted • Open sound settings", color = colors.error)
                     }
+                Morning(p, times, is24, if (draft == null) next else 0L) { practice(p, it) }
                 Group {
                     fun go(s: Sheet) = { sheet = s }
                     val arrow: @Composable () -> Unit = { Icon(Icons.Rounded.ChevronRight, null) }
@@ -617,6 +639,13 @@ class Main : ComponentActivity() {
                             "Next at ${clock(Scheduler.date(next))}  ·  ${p.count} alarms"
                         else "${p.count} alarms  ·  ${clock(first)} – ${clock(last)}",
                         go(Sheet.Rhythm),
+                        arrow,
+                    )
+                    Setting(
+                        Icons.Rounded.VolumeUp,
+                        "Alarm sound",
+                        "$toneTitle  ·  $volume/$maxVolume",
+                        go(Sheet.Sound),
                         arrow,
                     )
                     Setting(
@@ -642,62 +671,6 @@ class Main : ComponentActivity() {
                         go(Sheet.Verify),
                         arrow,
                     )
-                }
-                Row(
-                    Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 4.dp, start = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text("Your morning", Modifier.weight(1f), style = type.titleLarge)
-                    TextButton(onClick = { practice(p) }) { Text("Practice") }
-                }
-                times.forEachIndexed { i, t ->
-                    val final = i == p.count - 1
-                    Row(
-                        Modifier.fillMaxWidth()
-                            .clickable { practice(p, i) }
-                            .padding(horizontal = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Box(
-                            Modifier.width(24.dp).height(42.dp),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            VerticalDivider(
-                                Modifier.padding(
-                                    top = if (i == 0) 21.dp else 0.dp,
-                                    bottom = if (final) 21.dp else 0.dp,
-                                ),
-                                color = colors.outlineVariant,
-                                thickness = 2.dp,
-                            )
-                            Surface(
-                                Modifier.size(if (final) 18.dp else 12.dp),
-                                shape = CircleShape,
-                                color = if (final) colors.primary else colors.secondaryContainer,
-                                border = BorderStroke(2.dp, colors.primary),
-                            ) {}
-                        }
-                        Spacer(Modifier.width(12.dp))
-                        Text(
-                            clock(t),
-                            style = type.titleMedium,
-                            modifier = Modifier.weight(1f),
-                            color =
-                                if (t.toInstant().toEpochMilli() < next) colors.outline
-                                else colors.onSurface,
-                        )
-                        Text(
-                            tasks[p.game(i)],
-                            style = type.bodyMedium,
-                            color = colors.onSurfaceVariant,
-                        )
-                        Spacer(Modifier.width(12.dp))
-                        Text(
-                            "Lv ${p.difficulty(i)}",
-                            style = type.labelLarge,
-                            color = colors.primary,
-                        )
-                    }
                 }
                 Spacer(Modifier.height(28.dp))
             }
@@ -946,6 +919,12 @@ class Main : ComponentActivity() {
                                 }
                                 Text("Days apply to the final wake time.", style = type.bodyMedium)
                             }
+                            Sheet.Sound ->
+                                SoundSettings(p.tone, toneTitle) { value ->
+                                    if (draft != null) draft = p.duplicate().apply { tone = value }
+                                    prefs.edit().putString("tone", value).commit()
+                                    refresh++
+                                }
                             Sheet.Verify -> {
                                 Text("Wake-up check", style = type.headlineMedium)
                                 fun configure(minutes: Int, seconds: Int = p.responseSeconds) {

@@ -18,6 +18,12 @@ The interface uses [Jetpack Compose Material 3](https://developer.android.com/de
 4. Open **Repeat** and select weekdays to repeat, or leave all days clear to run once. Weekdays refer to the final ring. Arming uses the next complete window. Check the date under the wake time.
 5. Open **Challenges** to pick a starting difficulty and try the final challenge silently. Tap any timeline row for silent practice. Use the switch at the bottom to arm the preset and see how long until its next ring. To shift an armed schedule, tap the wake time and choose **Update alarms**. Your existing alarms remain active until you confirm.
 
+## Sound and alarm status
+
+Tap **Alarm sound** to pick a tone for this preset or preview it for up to four seconds. Volume follows the phone’s alarm stream. Changing volume in Android settings affects all alarms. RiseSteps tries the system default alarm and then the ringtone if a selected tone becomes unavailable.
+
+**Android confirmed** means the device’s next alarm clock matches the scheduled time and identifies RiseSteps. Android only reports the first alarm through this check. It cannot confirm audibility. Tap any time in the compact morning schedule to practice its challenge silently.
+
 ## Manage presets
 
 Swipe left or right between presets. Swipe past the last preset to create one with a name and wake time. Use the three-dot menu for **New preset**, **Clone**, **Rename** or **Delete**. A clone copies the settings on screen. New presets and clones start off. Open the sliders icon and choose **Manage presets** to toggle multiple schedules. Each can repeat on different days. To set up two schedules, choose weekdays for Morning, create Weekend, select Saturday and Sunday, and turn on each switch. If two rings overlap, the latest challenge takes over.

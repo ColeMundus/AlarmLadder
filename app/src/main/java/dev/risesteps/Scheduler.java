@@ -34,6 +34,7 @@ public class Scheduler extends BroadcastReceiver {
     p.level = s.getInt("level", 1);
     p.type = s.getInt("type", 0);
     p.custom = s.getString("custom", p.custom);
+    p.tone = s.getString("tone", "");
     p.verifyMinutes = s.getInt("verifyMinutes", 0);
     p.responseSeconds = s.getInt("responseSeconds", 60);
     p.pin = s.getBoolean("pin", false);
@@ -52,6 +53,7 @@ public class Scheduler extends BroadcastReceiver {
         .putInt("level", p.level)
         .putInt("type", p.type)
         .putString("custom", p.custom)
+        .putString("tone", p.tone)
         .putInt("verifyMinutes", p.verifyMinutes)
         .putInt("responseSeconds", p.responseSeconds)
         .putBoolean("pin", p.pin)

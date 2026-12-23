@@ -54,28 +54,11 @@ public class Ring extends Service {
             .setContentIntent(open)
             .build();
     startForeground(11, n);
-    if (player == null) {
-      AudioAttributes attr =
-          new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).build();
-      vibrator = getSystemService(Vibrator.class);
-      vibrator.vibrate(
-          VibrationEffect.createWaveform(new long[] {0, 500, 450, 350, 1800}, 0), attr);
-      for (int type : new int[] {RingtoneManager.TYPE_ALARM, RingtoneManager.TYPE_RINGTONE}) {
-        player = new MediaPlayer();
-        try {
-          player.setAudioAttributes(attr);
-          player.setWakeMode(this, PowerManager.PARTIAL_WAKE_LOCK);
-          player.setDataSource(this, RingtoneManager.getDefaultUri(type));
-          player.setLooping(true);
-          player.prepare();
-          player.start();
-          break;
-        } catch (Exception e) {
-          player.release();
-          player = null;
-        }
-      }
-    }
+    if (player != null) player.release();
+    vibrator = getSystemService(Vibrator.class);
+    vibrator.vibrate(
+        VibrationEffect.createWaveform(new long[] {0, 500, 450, 350, 1800}, 0), Tone.ALARM);
+    player = Tone.play(this, Scheduler.read(this, preset).tone, true);
     handler.removeCallbacksAndMessages(null);
     handler.postDelayed(() -> stopSelf(id), 15 * 60_000L);
     return START_REDELIVER_INTENT;

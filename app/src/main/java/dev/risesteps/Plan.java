@@ -14,6 +14,7 @@ final class Plan implements java.io.Serializable, Cloneable {
 
   int end = 420, span = 18, count = 5, mode = 2, days = 0, level = 1, type = 0;
   String custom = "10, 5, 2, 1";
+  String tone = "";
   int verifyMinutes = 0, responseSeconds = 60;
   boolean pin = false, guard = true;
 
