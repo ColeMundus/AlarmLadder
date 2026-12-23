@@ -3,7 +3,15 @@ package dev.risesteps;
 import java.time.*;
 import java.util.*;
 
-final class Plan {
+final class Plan implements java.io.Serializable, Cloneable {
+  Plan duplicate() {
+    try {
+      return (Plan) super.clone();
+    } catch (CloneNotSupportedException e) {
+      throw new AssertionError(e);
+    }
+  }
+
   int end = 420, span = 18, count = 5, mode = 2, days = 0, level = 1, type = 0;
   String custom = "10, 5, 2, 1";
   boolean pin = false, guard = true;

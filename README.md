@@ -4,21 +4,25 @@ One wake-up window for Android 10 and newer. Pick a deadline and move the entire
 
 [Download the Android APK](https://github.com/ColeMundus/RiseSteps/releases/latest/download/RiseSteps.apk)
 
-<img src="docs/plan.png" width="290" alt="Wake window with custom gaps"> <img src="docs/challenge.png" width="290" alt="Silent math practice">
+<img src="docs/plan.png" width="250" alt="Wake window with custom gaps"> <img src="docs/dark.png" width="250" alt="Dark theme with the same wake window"> <img src="docs/challenge.png" width="250" alt="Silent math practice">
+
+## Material You
+
+The interface uses [Jetpack Compose Material 3](https://developer.android.com/develop/ui/compose/designsystems/material3), following the [Reply sample](https://github.com/android/compose-samples/tree/main/Reply). The sunrise, controls, bottom sheets and challenges use the system dynamic palette on Android 12 and later. Older devices use the standard Material light and dark palettes.
 
 ## Set a morning
 
 1. Allow notifications and full-screen alarms if prompted. Check the system alarm volume and default alarm sound.
-2. Tap **Move window** to set the final wake time. The default gaps of 10, 5, 2 and 1 minutes give you five rings. For a 7 AM deadline they land at 6:42, 6:52, 6:57, 6:59 and 7:00.
-3. Choose **Even** or **Shrinking** to set the first ring and total count (2 to 12 including both endpoints). **Custom** accepts a list of whole-minute intervals. The maximum window is 12 hours.
-4. Select weekdays to repeat, or leave all days clear to run once. Weekdays refer to the final ring. Arming uses the next complete window. Check the date in the confirmation dialog.
-5. Pick a starting difficulty and try the final challenge silently. Tap **Arm** to schedule. Use **Edit plan** to shift an armed schedule, then **Update alarms**.
+2. Tap the **Wake by** illustration to set the final wake time. The default gaps of 10, 5, 2 and 1 minutes give you five rings. For a 7 AM deadline they land at 6:42, 6:52, 6:57, 6:59 and 7:00.
+3. Open **Alarm spacing**. Choose **Even** or **Shrinking** to set the first ring and total count (2 to 12 including both endpoints). **Custom** accepts a list of whole-minute intervals. The maximum window is 12 hours.
+4. Open **Repeat** and select weekdays to repeat, or leave all days clear to run once. Weekdays refer to the final ring. Arming uses the next complete window. Check the date in the confirmation dialog.
+5. Open **Challenges** to pick a starting difficulty and try the final challenge silently. Tap **Arm** to schedule. To shift an armed schedule, tap the wake time and choose **Update alarms**. Your existing alarms remain active until you confirm.
 
 ## While ringing
 
 Each solution dismisses one ring. Mixed mode alternates arithmetic and ordered taps. Difficulty rises one level per ring up to level 7. A new ring replaces an unfinished challenge. When the phone is unlocked, tap the alarm notification to open the challenge.
 
-Back blocking is on by default. Optional Android screen pinning requires system support and user confirmation. The system unpin gesture remains available. Hold the emergency exit for five seconds to silence the current ring. Each ring times out after 15 minutes.
+The sliders icon opens dismissal settings. Back blocking is on by default. Optional Android screen pinning requires system support and user confirmation. The system unpin gesture remains available. Hold the emergency exit for five seconds to silence the current ring. Each ring times out after 15 minutes.
 
 ## Testing and limitations
 
