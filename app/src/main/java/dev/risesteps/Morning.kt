@@ -137,7 +137,7 @@ private fun Modifier.fadingEdges(state: LazyListState, background: Color) = draw
     drawContent()
     val info = state.layoutInfo
     val end = info.visibleItemsInfo.lastOrNull() ?: return@drawWithContent
-    val fade = minOf(44.dp.toPx(), size.width * .22f)
+    val fade = minOf(30.dp.toPx(), size.width * .22f)
     fun edge(start: Boolean, hidden: Float) {
         if (hidden <= 0f) return
         val left = start == (layoutDirection == LayoutDirection.Ltr)
@@ -181,7 +181,7 @@ internal fun Morning(
             Locale.US,
         )
     Surface(shape = RoundedCornerShape(28.dp), color = colors.surfaceContainer) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 18.dp)) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 14.dp)) {
             Row(
                 Modifier.fillMaxWidth().padding(horizontal = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -189,15 +189,27 @@ internal fun Morning(
                 Text("Your morning", style = type.titleMedium, modifier = Modifier.weight(1f))
                 Text("${p.span} min", style = type.labelLarge, color = colors.primary)
             }
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(12.dp))
             BoxWithConstraints(Modifier.fillMaxWidth()) {
-                val minWidth =
-                    (if (periods) 90 else 59) * LocalDensity.current.fontScale.coerceAtLeast(1f)
-                val capacity = (maxWidth.value / minWidth).toInt().coerceIn(1, 5)
+                // Keep the tap area at least 48 dp wide and allow for longer time formats.
+                val labelWidth =
+                    when {
+                        periods -> 82f
+                        is24 || times.any { it.hour % 12 !in 1..9 } -> 54f
+                        else -> 46f
+                    }
+                val minWidth = maxOf(50f, labelWidth * LocalDensity.current.fontScale)
+                val capacity = (maxWidth.value / minWidth).toInt().coerceAtLeast(1)
                 val scroll = times.size > capacity
-                val slots = if (scroll) maxOf(1.5f, capacity - .45f) else times.size.toFloat()
+                // Show a partial next item without stretching short schedules across the card.
+                val slots =
+                    if (scroll) maxOf(1f, (maxWidth.value / minWidth - .5f).toInt() + .5f)
+                    else times.size.toFloat()
                 val width =
-                    with(LocalDensity.current) { (constraints.maxWidth / slots).toInt().toDp() }
+                    with(LocalDensity.current) {
+                        val limit = if (scroll) maxWidth else maxOf(62.dp, minWidth.dp)
+                        minOf(limit, (constraints.maxWidth / slots).toInt().toDp())
+                    }
                 val state = rememberLazyListState()
                 LaunchedEffect(next, times.size, capacity) {
                     val upcoming =
@@ -216,6 +228,7 @@ internal fun Morning(
                                         .fadingEdges(state, colors.surfaceContainer)
                                 else Modifier
                             ),
+                    horizontalArrangement = Arrangement.Center,
                     userScrollEnabled = scroll,
                     flingBehavior =
                         rememberSnapFlingBehavior(state, snapPosition = SnapPosition.Start),
@@ -262,11 +275,11 @@ internal fun Morning(
                                             else -> Icons.Rounded.Style
                                         },
                                         null,
-                                        Modifier.padding(11.dp).size(21.dp),
+                                        Modifier.padding(10.dp).size(20.dp),
                                     )
                                 }
                             }
-                            Spacer(Modifier.height(8.dp))
+                            Spacer(Modifier.height(5.dp))
                             Text(
                                 time,
                                 style = type.titleMedium,
