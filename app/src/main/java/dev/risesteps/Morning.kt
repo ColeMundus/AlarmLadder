@@ -199,11 +199,11 @@ internal fun Morning(
                         else -> 46f
                     }
                 val minWidth = maxOf(50f, labelWidth * LocalDensity.current.fontScale)
-                val capacity = (maxWidth.value / minWidth).toInt().coerceAtLeast(1)
+                val capacity = (maxWidth.value / minWidth).toInt().coerceIn(1, 6)
                 val scroll = times.size > capacity
                 // Show a partial next item without stretching short schedules across the card.
                 val slots =
-                    if (scroll) maxOf(1f, (maxWidth.value / minWidth - .5f).toInt() + .5f)
+                    if (scroll) ((maxWidth.value / minWidth - .5f).toInt() + .5f).coerceIn(1f, 6.5f)
                     else times.size.toFloat()
                 val width =
                     with(LocalDensity.current) {
