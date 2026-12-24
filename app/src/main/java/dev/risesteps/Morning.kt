@@ -411,7 +411,7 @@ internal fun SoundSettings(tone: String, title: String, test: () -> Unit, save: 
             Text("Use system default")
         }
     Text(
-        "Sound changes save immediately. If a sound is unavailable, RiseSteps tries the system alarm and then the ringtone.",
+        "Sound changes save immediately. If a sound is unavailable, Alarm Ladder tries the system alarm and then the ringtone.",
         style = type.bodyMedium,
     )
 }

@@ -91,10 +91,10 @@ public class Verification extends BroadcastReceiver {
     manager.createNotificationChannel(n);
     PendingIntent open = PendingIntent.getActivity(c, id, screen(c, id, due), IMMUTABLE);
     String time = DateFormat.getTimeFormat(c).format(new Date(prompt ? deadline : due));
-    String name = Scheduler.names(c).getString(String.valueOf(id), "RiseSteps");
+    String name = Scheduler.names(c).getString(String.valueOf(id), "Alarm Ladder");
     Notification.Builder b =
         new Notification.Builder(c, channel)
-            .setSmallIcon(R.drawable.sun)
+            .setSmallIcon(R.drawable.ic_alarm)
             .setContentTitle(name + (prompt ? " · Are you awake?" : " · Wake-up check at " + time))
             .setContentText(
                 prompt

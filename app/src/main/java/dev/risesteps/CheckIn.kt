@@ -30,7 +30,7 @@ class CheckIn : ComponentActivity() {
         }
         val deadline = prefs.getLong("checkDeadline", 0)
         val initial = System.currentTimeMillis()
-        val name = Scheduler.names(this).getString(id.toString(), "RiseSteps")
+        val name = Scheduler.names(this).getString(id.toString(), "Alarm Ladder")
         val time = DateFormat.getTimeFormat(this).format(Date(due))
         if (initial >= due) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         setContent {

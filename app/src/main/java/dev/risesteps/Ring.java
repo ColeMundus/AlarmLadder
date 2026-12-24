@@ -45,11 +45,13 @@ public class Ring extends Service {
             PendingIntent.FLAG_IMMUTABLE);
     Notification n =
         new Notification.Builder(this, "wake")
-            .setSmallIcon(R.drawable.sun)
+            .setSmallIcon(R.drawable.ic_alarm)
             .setContentTitle(
                 test
-                    ? "RiseSteps · Test alarm"
-                    : verification ? "Wake-up check missed" : "RiseSteps  ·  Alarm " + (active + 1))
+                    ? "Alarm Ladder · Test alarm"
+                    : verification
+                        ? "Wake-up check missed"
+                        : "Alarm Ladder  ·  Alarm " + (active + 1))
             .setContentText(
                 test ? "Tap to stop the test alarm" : "Tap to solve your wake-up challenge")
             .setOngoing(true)

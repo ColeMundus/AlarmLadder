@@ -44,13 +44,12 @@ final class Plan implements java.io.Serializable, Cloneable {
       result[i] = 1 + target - previous;
       previous = target;
     }
-    if (mode == 1) {
-      Arrays.sort(result);
-      for (int i = 0; i < n / 2; i++) {
-        int temp = result[i];
-        result[i] = result[n - 1 - i];
-        result[n - 1 - i] = temp;
-      }
+    // Put any longer gaps first, including extra minutes from rounding.
+    Arrays.sort(result);
+    for (int i = 0; i < n / 2; i++) {
+      int temp = result[i];
+      result[i] = result[n - 1 - i];
+      result[n - 1 - i] = temp;
     }
     return result;
   }
